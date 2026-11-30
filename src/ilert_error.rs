@@ -5,13 +5,13 @@ pub type ILertResult<T> = Result<T, ILertError>;
 
 #[derive(Debug)]
 pub struct ILertError {
-    pub message: String
+    pub message: String,
 }
 
 impl ILertError {
     pub fn new(message: &str) -> ILertError {
         ILertError {
-            message: message.to_string()
+            message: message.to_string(),
         }
     }
 }

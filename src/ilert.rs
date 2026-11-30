@@ -1,12 +1,14 @@
+use log::debug;
+use reqwest::header;
 use reqwest::redirect::Policy;
 use reqwest::ClientBuilder;
-use reqwest::header;
 use std::time::Duration;
-use log::{debug};
 
-use crate::ilert_builders::{DeleteRequestBuilder, GetRequestBuilder, HeadRequestBuilder,
-                            PostRequestBuilder, PutRequestBuilder};
-use crate::ilert_error::{ILertResult, ILertError};
+use crate::ilert_builders::{
+    DeleteRequestBuilder, GetRequestBuilder, HeadRequestBuilder, PostRequestBuilder,
+    PutRequestBuilder,
+};
+use crate::ilert_error::{ILertError, ILertResult};
 use reqwest::header::{HeaderMap, HeaderValue};
 use std::error::Error;
 
@@ -22,12 +24,16 @@ pub struct ILert {
 }
 
 impl ILert {
-
     pub fn new() -> ILertResult<ILert> {
         ILert::new_with_opts(None, None, None, None)
     }
 
-    pub fn new_with_opts(host: Option<&str>, hbt_host: Option<&str>, timeout_sec: Option<u64>, caller_agent: Option<&str>) -> ILertResult<ILert> {
+    pub fn new_with_opts(
+        host: Option<&str>,
+        hbt_host: Option<&str>,
+        timeout_sec: Option<u64>,
+        caller_agent: Option<&str>,
+    ) -> ILertResult<ILert> {
         let http_client_result = ILert::get_http_client(timeout_sec.unwrap_or(25), caller_agent);
         match http_client_result {
             Err(err) => Err(ILertError::new(err.to_string().as_str())),
@@ -39,7 +45,7 @@ impl ILert {
                 auth_user: None,
                 auth_psw: None,
                 http_client,
-            })
+            }),
         }
     }
 
@@ -51,11 +57,17 @@ impl ILert {
         };
         headers.append("User-Agent", HeaderValue::from_str(&ua).unwrap());
         headers.append("Accept", HeaderValue::from_str("application/json").unwrap());
-        headers.append("Content-Type", HeaderValue::from_str("application/json").unwrap());
+        headers.append(
+            "Content-Type",
+            HeaderValue::from_str("application/json").unwrap(),
+        );
         headers
     }
 
-    fn get_http_client(timeout_sec: u64, caller_agent: Option<&str>) -> reqwest::Result<reqwest::Client> {
+    fn get_http_client(
+        timeout_sec: u64,
+        caller_agent: Option<&str>,
+    ) -> reqwest::Result<reqwest::Client> {
         let headers = ILert::get_default_headers(caller_agent);
 
         reqwest::Client::builder()
@@ -96,7 +108,7 @@ impl ILert {
         GetRequestBuilder::new(self)
     }
 
-    #[deprecated(since="3.0.0", note="please use `create()` instead")]
+    #[deprecated(since = "3.0.0", note = "please use `create()` instead")]
     pub fn post(&self) -> PostRequestBuilder<'_> {
         PostRequestBuilder::new(self, "{}")
     }

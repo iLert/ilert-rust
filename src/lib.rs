@@ -1,8 +1,8 @@
-#![allow(dead_code,unused)]
+#![allow(dead_code, unused)]
 
 pub mod ilert;
-pub mod ilert_error;
 pub mod ilert_builders;
+pub mod ilert_error;
 
 #[cfg(test)]
 mod tests {
@@ -10,8 +10,8 @@ mod tests {
     use serde_json::json;
 
     use crate::ilert::ILert;
-    use crate::ilert_error::{ILertError, ILertResult};
     use crate::ilert_builders::*;
+    use crate::ilert_error::{ILertError, ILertResult};
 
     // --- ILert client construction ---
 
@@ -25,7 +25,8 @@ mod tests {
 
     #[test]
     fn new_with_opts_custom_host() {
-        let client = ILert::new_with_opts(Some("http://localhost:9999"), None, Some(5), None).unwrap();
+        let client =
+            ILert::new_with_opts(Some("http://localhost:9999"), None, Some(5), None).unwrap();
         let url = client.build_url("/events");
         assert_eq!(url, "http://localhost:9999/api/events");
     }
@@ -49,14 +50,23 @@ mod tests {
     #[test]
     fn build_url_appends_api_prefix() {
         let client = ILert::new().unwrap();
-        assert_eq!(client.build_url("/users"), "https://api.ilert.com/api/users");
-        assert_eq!(client.build_url("/alerts/42"), "https://api.ilert.com/api/alerts/42");
+        assert_eq!(
+            client.build_url("/users"),
+            "https://api.ilert.com/api/users"
+        );
+        assert_eq!(
+            client.build_url("/alerts/42"),
+            "https://api.ilert.com/api/alerts/42"
+        );
     }
 
     #[test]
     fn build_hbt_url_uses_beat_host() {
         let client = ILert::new().unwrap();
-        assert_eq!(client.build_hbt_url("/pings/key1"), "https://beat.ilert.com/api/pings/key1");
+        assert_eq!(
+            client.build_hbt_url("/pings/key1"),
+            "https://beat.ilert.com/api/pings/key1"
+        );
     }
 
     // --- Authentication ---
@@ -97,9 +107,18 @@ mod tests {
     #[test]
     fn event_type_from_str_valid() {
         assert_eq!(ILertEventType::from_str("ALERT").unwrap().as_str(), "ALERT");
-        assert_eq!(ILertEventType::from_str("ACCEPT").unwrap().as_str(), "ACCEPT");
-        assert_eq!(ILertEventType::from_str("RESOLVE").unwrap().as_str(), "RESOLVE");
-        assert_eq!(ILertEventType::from_str("COMMENT").unwrap().as_str(), "COMMENT");
+        assert_eq!(
+            ILertEventType::from_str("ACCEPT").unwrap().as_str(),
+            "ACCEPT"
+        );
+        assert_eq!(
+            ILertEventType::from_str("RESOLVE").unwrap().as_str(),
+            "RESOLVE"
+        );
+        assert_eq!(
+            ILertEventType::from_str("COMMENT").unwrap().as_str(),
+            "COMMENT"
+        );
     }
 
     #[test]
@@ -142,7 +161,11 @@ mod tests {
 
     #[test]
     fn event_image_serializes() {
-        let img = EventImage { src: "https://img.png".to_string(), href: Some("https://link.com".to_string()), alt: Some("alt text".to_string()) };
+        let img = EventImage {
+            src: "https://img.png".to_string(),
+            href: Some("https://link.com".to_string()),
+            alt: Some("alt text".to_string()),
+        };
         let json = serde_json::to_value(&img).unwrap();
         assert_eq!(json["src"], "https://img.png");
         assert_eq!(json["href"], "https://link.com");
@@ -168,7 +191,10 @@ mod tests {
 
     #[test]
     fn event_link_serializes() {
-        let link = EventLink { href: "https://example.com".to_string(), text: Some("Dashboard".to_string()) };
+        let link = EventLink {
+            href: "https://example.com".to_string(),
+            text: Some("Dashboard".to_string()),
+        };
         let json = serde_json::to_value(&link).unwrap();
         assert_eq!(json["href"], "https://example.com");
         assert_eq!(json["text"], "Dashboard");
@@ -239,7 +265,8 @@ mod tests {
     #[test]
     fn get_builder_filter_chaining() {
         let client = ILert::new().unwrap();
-        let get = client.get()
+        let get = client
+            .get()
             .filter("states", "ACCEPTED")
             .filter("states", "RESOLVED");
         // filters should be accumulated
@@ -336,7 +363,10 @@ mod tests {
         post.builder.options.path = Some("/v1/events/mqtt/key1".to_string());
         post.event("k1", ILertEventType::ALERT, None, None);
         // should NOT overwrite the custom path
-        assert_eq!(post.builder.options.path.as_ref().unwrap(), "/v1/events/mqtt/key1");
+        assert_eq!(
+            post.builder.options.path.as_ref().unwrap(),
+            "/v1/events/mqtt/key1"
+        );
     }
 
     #[test]

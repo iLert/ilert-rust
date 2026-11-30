@@ -1,6 +1,6 @@
-use wiremock::{MockServer, Mock, ResponseTemplate};
-use wiremock::matchers::{method, path, header, query_param};
 use serde_json::json;
+use wiremock::matchers::{header, method, path, query_param};
+use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use ilert::ilert::ILert;
 use ilert::ilert_builders::*;
@@ -22,7 +22,12 @@ async fn post_event_sends_correct_body() {
 
     let result = client
         .create()
-        .event("test-key", ILertEventType::ALERT, Some("Server down".to_string()), Some("host-1".to_string()))
+        .event(
+            "test-key",
+            ILertEventType::ALERT,
+            Some("Server down".to_string()),
+            Some("host-1".to_string()),
+        )
         .execute()
         .await
         .unwrap();
@@ -110,7 +115,12 @@ async fn post_event_custom_path_overrides_default() {
 
     let mut post = client.create();
     post.builder.options.path = Some("/v1/events/mqtt/custom-key".to_string());
-    post.event("custom-key", ILertEventType::ALERT, Some("test".to_string()), None);
+    post.event(
+        "custom-key",
+        ILertEventType::ALERT,
+        Some("test".to_string()),
+        None,
+    );
 
     let result = post.execute().await.unwrap();
     assert_eq!(result.status, 202);
@@ -308,7 +318,12 @@ async fn get_escalation_policy_resolve_by_routing_key() {
     let mut client = ILert::new_with_opts(Some(&mock_server.uri()), None, Some(5), None).unwrap();
     client.auth_via_token("tok").unwrap();
 
-    let result = client.get().escalation_policy_resolve("my-key").execute().await.unwrap();
+    let result = client
+        .get()
+        .escalation_policy_resolve("my-key")
+        .execute()
+        .await
+        .unwrap();
     assert_eq!(result.status, 200);
     assert_eq!(result.body_json.unwrap()["name"], "Default");
 }
@@ -332,7 +347,12 @@ async fn put_escalation_policy_level_raw() {
     client.auth_via_token("tok").unwrap();
 
     let rule = json!({"escalationTimeout": 5});
-    let result = client.update().escalation_policy_level_raw(10, 2, &rule).execute().await.unwrap();
+    let result = client
+        .update()
+        .escalation_policy_level_raw(10, 2, &rule)
+        .execute()
+        .await
+        .unwrap();
     assert_eq!(result.status, 200);
     assert_eq!(result.body_json.unwrap()["escalationTimeout"], 5);
 }
@@ -357,7 +377,12 @@ async fn post_user_search_email() {
     let mut client = ILert::new_with_opts(Some(&mock_server.uri()), None, Some(5), None).unwrap();
     client.auth_via_token("tok").unwrap();
 
-    let result = client.create().user_search_email("test@example.com").execute().await.unwrap();
+    let result = client
+        .create()
+        .user_search_email("test@example.com")
+        .execute()
+        .await
+        .unwrap();
     assert_eq!(result.status, 200);
     assert_eq!(result.body_json.unwrap()["email"], "test@example.com");
 }
@@ -521,9 +546,12 @@ async fn default_user_agent_is_ilert_rust() {
         .await;
 
     let client = ILert::new_with_opts(Some(&mock_server.uri()), None, Some(5), None).unwrap();
-    let result = client.create()
+    let result = client
+        .create()
         .event("k1", ILertEventType::ALERT, Some("test".to_string()), None)
-        .execute().await.unwrap();
+        .execute()
+        .await
+        .unwrap();
     assert_eq!(result.status, 202);
 }
 
@@ -541,10 +569,19 @@ async fn caller_agent_prepended_to_user_agent() {
         .mount(&mock_server)
         .await;
 
-    let client = ILert::new_with_opts(Some(&mock_server.uri()), None, Some(5), Some("ilagent/1.0.0")).unwrap();
-    let result = client.create()
+    let client = ILert::new_with_opts(
+        Some(&mock_server.uri()),
+        None,
+        Some(5),
+        Some("ilagent/1.0.0"),
+    )
+    .unwrap();
+    let result = client
+        .create()
         .event("k1", ILertEventType::ALERT, Some("test".to_string()), None)
-        .execute().await.unwrap();
+        .execute()
+        .await
+        .unwrap();
     assert_eq!(result.status, 202);
 }
 
