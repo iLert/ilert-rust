@@ -4,14 +4,14 @@ version = "5.2.1"
 authors = ["ilert GmbH <support@ilert.com>"]
 edition = "2021"
 rust-version = "1.88"
-description = "The official ilert API bindings."
-keywords = ["ilert", "client", "alerting", "incident-coms", "oncall"]
+description = "The official Rust client for the ilert REST API: events, alerts, incidents, heartbeats and more."
+keywords = ["ilert", "alerting", "incident-management", "on-call", "api-client"]
 readme = "README.md"
 license = "MIT OR Apache-2.0"
 homepage = "https://ilert.com"
 documentation = "https://docs.rs/ilert"
 repository = "https://github.com/iLert/ilert-rust"
-categories = ["api-bindings"]
+categories = ["api-bindings", "web-programming::http-client"]
 exclude = [".github/"]
 
 [dependencies]
