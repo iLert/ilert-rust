@@ -1,7 +1,7 @@
 name: Release
 
-# Pushing a version tag (e.g. v5.2.1) is the whole release: CI runs first,
-# then the crate is published to crates.io and the GitHub release is created.
+# Pushing a version tag (e.g. v5.2.1) on a commit on master is the whole release: the tag is
+# checked, CI runs, then the crate is published to crates.io and the GitHub release is created.
 on:
   push:
     tags:
@@ -14,8 +14,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # read Cargo.toml and compare the tagged commit with the default branch
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Check that the tag matches Cargo.toml and is on the default branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          version="$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[0].version')"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match the version in Cargo.toml ($version)."
+            exit 1
+          fi
+          status="$(gh api "repos/$REPO/compare/$DEFAULT_BRANCH...$GITHUB_SHA" --jq .status)"
+          case "$status" in
+            identical|behind) ;;
+            *)
+              echo "::error::$TAG ($GITHUB_SHA) is not on $DEFAULT_BRANCH."
+              exit 1
+              ;;
+          esac
+
   ci:
     name: CI
+    needs: check
     # Resolved at the same commit as this workflow. "$/" is not accepted by actionlint 1.7.12.
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
     permissions:
@@ -39,16 +77,6 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
-
-      - name: Check that the tag matches Cargo.toml
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          version="$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[0].version')"
-          if [ "$TAG" != "v$version" ]; then
-            echo "::error::Tag $TAG does not match the version in Cargo.toml ($version)."
-            exit 1
-          fi
 
       - name: Get a short-lived crates.io token
         id: auth
