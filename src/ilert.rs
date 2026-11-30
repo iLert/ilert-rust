@@ -13,6 +13,17 @@ use crate::ilert_builders::{
 use crate::ilert_error::{ILertError, ILertResult};
 use reqwest::header::{HeaderMap, HeaderValue};
 use std::error::Error;
+use std::fmt;
+
+/// The URL without the integration key that heartbeat paths end with, for log lines.
+fn redact_key(url: &str) -> String {
+    for marker in ["/heartbeats/", "/pings/"] {
+        if let Some(index) = url.find(marker) {
+            return format!("{}{}<redacted>", &url[..index], marker);
+        }
+    }
+    url.to_string()
+}
 
 /// The ilert API client.
 ///
@@ -21,7 +32,9 @@ use std::error::Error;
 /// [`create`](ILert::create), [`update`](ILert::update), [`delete`](ILert::delete) or
 /// [`head`](ILert::head), pick the resource from a trait in [`ilert_builders`](crate::ilert_builders),
 /// and send it with `.execute().await`.
-#[derive(Debug, Clone)]
+///
+/// The `Debug` output does not contain the API key or the password.
+#[derive(Clone)]
 pub struct ILert {
     host: String,
     hbt_host: String,
@@ -34,6 +47,20 @@ pub struct ILert {
     pub auth_psw: Option<String>,
     /// The underlying HTTP client.
     pub http_client: reqwest::Client,
+}
+
+impl fmt::Debug for ILert {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ILert")
+            .field("host", &self.host)
+            .field("hbt_host", &self.hbt_host)
+            .field("api_ep", &self.api_ep)
+            .field("api_token", &self.api_token.as_ref().map(|_| "<redacted>"))
+            .field("auth_user", &self.auth_user)
+            .field("auth_psw", &self.auth_psw.as_ref().map(|_| "<redacted>"))
+            .field("http_client", &self.http_client)
+            .finish()
+    }
 }
 
 impl ILert {
@@ -49,13 +76,17 @@ impl ILert {
     /// - `hbt_host`: base URL for heartbeat monitor pings (default `https://beat.ilert.com`).
     /// - `timeout_sec`: request timeout in seconds (default 25).
     /// - `caller_agent`: prepended to the `User-Agent` header, for example `my-tool/1.0`.
+    ///
+    /// Returns `Err` if `caller_agent` contains characters that are not allowed in an HTTP header,
+    /// such as line breaks.
     pub fn new_with_opts(
         host: Option<&str>,
         hbt_host: Option<&str>,
         timeout_sec: Option<u64>,
         caller_agent: Option<&str>,
     ) -> ILertResult<ILert> {
-        let http_client_result = ILert::get_http_client(timeout_sec.unwrap_or(25), caller_agent);
+        let headers = ILert::get_default_headers(caller_agent)?;
+        let http_client_result = ILert::get_http_client(timeout_sec.unwrap_or(25), headers);
         match http_client_result {
             Err(err) => Err(ILertError::new(err.to_string().as_str())),
             Ok(http_client) => Ok(ILert {
@@ -70,27 +101,27 @@ impl ILert {
         }
     }
 
-    fn get_default_headers(caller_agent: Option<&str>) -> HeaderMap {
+    fn get_default_headers(caller_agent: Option<&str>) -> ILertResult<HeaderMap> {
         let mut headers = HeaderMap::new();
         let ua = match caller_agent {
             Some(caller) => format!("{} ilert-rust/{}", caller, env!("CARGO_PKG_VERSION")),
             None => format!("ilert-rust/{}", env!("CARGO_PKG_VERSION")),
         };
-        headers.append("User-Agent", HeaderValue::from_str(&ua).unwrap());
+        let ua = HeaderValue::from_str(&ua).map_err(|_| {
+            ILertError::new(
+                "caller_agent contains characters that are not allowed in an HTTP header.",
+            )
+        })?;
+        headers.append("User-Agent", ua);
         headers.append("Accept", HeaderValue::from_str("application/json").unwrap());
         headers.append(
             "Content-Type",
             HeaderValue::from_str("application/json").unwrap(),
         );
-        headers
+        Ok(headers)
     }
 
-    fn get_http_client(
-        timeout_sec: u64,
-        caller_agent: Option<&str>,
-    ) -> reqwest::Result<reqwest::Client> {
-        let headers = ILert::get_default_headers(caller_agent);
-
+    fn get_http_client(timeout_sec: u64, headers: HeaderMap) -> reqwest::Result<reqwest::Client> {
         reqwest::Client::builder()
             .timeout(Duration::from_secs(timeout_sec))
             .redirect(Policy::none())
@@ -114,14 +145,14 @@ impl ILert {
     /// The full API URL for `path`, for example `/alerts`.
     pub fn build_url(&self, path: &str) -> String {
         let url = format!("{}{}{}", self.host.as_str(), self.api_ep.as_str(), path);
-        debug!("{}", url);
+        debug!("{}", redact_key(&url));
         url
     }
 
     /// The full heartbeat URL for `path`, for example `/pings/<key>`.
     pub fn build_hbt_url(&self, path: &str) -> String {
         let url = format!("{}{}{}", self.hbt_host.as_str(), self.api_ep.as_str(), path);
-        debug!("{}", url);
+        debug!("{}", redact_key(&url));
         url
     }
 

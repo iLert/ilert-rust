@@ -593,3 +593,44 @@ async fn execute_without_path_returns_error() {
     let result = client.get().execute().await;
     assert!(result.is_err());
 }
+
+// --- Credentials and header values ---
+
+#[test]
+fn debug_output_does_not_contain_credentials() {
+    let mut client = ILert::new().unwrap();
+    client.auth_via_token("secret-api-key").unwrap();
+    client.auth_via_user("ops", "secret-password").unwrap();
+
+    let debug = format!("{:?}", client);
+
+    assert!(!debug.contains("secret-api-key"), "{debug}");
+    assert!(!debug.contains("secret-password"), "{debug}");
+    assert!(debug.contains("<redacted>"), "{debug}");
+    assert!(debug.contains("ops"), "{debug}");
+}
+
+#[test]
+fn caller_agent_with_line_break_is_an_error() {
+    let result = ILert::new_with_opts(None, None, None, Some("tool\nInjected: header"));
+
+    assert!(result.is_err());
+}
+
+#[tokio::test]
+async fn api_key_with_line_break_is_an_error() {
+    let mock_server = MockServer::start().await;
+
+    Mock::given(method("GET"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&mock_server)
+        .await;
+
+    let mut client = ILert::new_with_opts(Some(&mock_server.uri()), None, Some(5), None).unwrap();
+    client.auth_via_token("key\nInjected: header").unwrap();
+
+    let result = client.get().users().execute().await;
+
+    assert!(result.is_err());
+}

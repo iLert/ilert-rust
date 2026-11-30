@@ -310,22 +310,25 @@ fn prepare_generic_request_builder(
     };
     options.url = Some(url);
 
-    match ilertref.api_token.clone() {
-        Some(token) => options.headers.append(
-            "Authorization",
-            HeaderValue::from_str(format!("Bearer {}", token).as_str()).unwrap(),
-        ),
-        None => false,
+    if let Some(token) = ilertref.api_token.clone() {
+        let mut value =
+            HeaderValue::from_str(format!("Bearer {}", token).as_str()).map_err(|_| {
+                ILertError::new(
+                    "The API key contains characters that are not allowed in an HTTP header.",
+                )
+            })?;
+        value.set_sensitive(true);
+        options.headers.append("Authorization", value);
     };
 
     if let Some(user) = ilertref.auth_user.clone() {
         if let Some(psw) = ilertref.auth_psw.clone() {
             let basic_string = format!("{}:{}", user.as_str(), psw.as_str());
             let basic_auth_string = format!("Basic {}", BASE64.encode(basic_string.as_str()));
-            options.headers.append(
-                "Authorization",
-                HeaderValue::from_str(basic_auth_string.as_str()).unwrap(),
-            );
+            // base64 output is always a valid header value
+            let mut value = HeaderValue::from_str(basic_auth_string.as_str()).unwrap();
+            value.set_sensitive(true);
+            options.headers.append("Authorization", value);
         }
     };
 
