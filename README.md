@@ -1,137 +1,179 @@
-# ilert-rust &emsp;  [![Latest Version]][crates.io] [![ilert: rustc 1.13+]][Rust 1.13]
+# ilert-rust
 
-[Latest Version]: https://img.shields.io/crates/v/ilert.svg
-[crates.io]: https://crates.io/crates/ilert
-[ilert: rustc 1.13+]: https://img.shields.io/badge/ilert-rustc_1.13+-lightgray.svg
-[Rust 1.13]: https://blog.rust-lang.org/2016/11/10/Rust-1.13.html
-[Rust 1.31]: https://blog.rust-lang.org/2018/12/06/Rust-1.31-and-rust-2018.html
+[![crates.io](https://img.shields.io/crates/v/ilert.svg)](https://crates.io/crates/ilert)
+[![docs.rs](https://img.shields.io/docsrs/ilert)](https://docs.rs/ilert)
+[![CI](https://github.com/iLert/ilert-rust/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/iLert/ilert-rust/actions/workflows/ci.yml)
+[![rustc 1.88+](https://img.shields.io/badge/rustc-1.88+-lightgray.svg)](https://blog.rust-lang.org/2025/06/26/Rust-1.88.0/)
 
-**The official ilert API bindings.**
+The official Rust client for the [ilert](https://www.ilert.com) REST API. It sends events to alert sources, pings heartbeats, and reads and changes alerts, incidents, services, users, schedules and escalation policies. The client is asynchronous (built on [reqwest](https://crates.io/crates/reqwest)), so calls run inside an async runtime such as [tokio](https://tokio.rs).
 
-## In action
+## Requirements
+
+- Rust 1.88 or later.
+- An async runtime, for example tokio.
+- An ilert API key for the REST API calls. Sending events and pinging heartbeats only needs the integration key of the alert source or heartbeat monitor.
+
+## Install
+
+```sh
+cargo add ilert
+cargo add tokio --features macros,rt-multi-thread
+```
+
+## Quick start
 
 ```rust
 use ilert::ilert::ILert;
-use ilert::ilert_builders::{UserGetApiResource, EventApiResource, ILertEventType};
+use ilert::ilert_builders::{AlertPutApiResource, EventApiResource, ILertEventType};
 
-let mut client = ILert::new().unwrap();
-client.auth_via_token("your-api-token").unwrap();
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut client = ILert::new()?;
+    client.auth_via_token("your-api-key")?;
 
-// create a new alert via event
+    // Open an alert on an API alert source.
+    let result = client
+        .create()
+        .event(
+            "your-integration-key",
+            ILertEventType::ALERT,
+            Some("Host srv/mail01 is CRITICAL".to_string()),
+            Some("srv/mail01".to_string()), // alert key: events with the same key belong to one alert
+        )
+        .execute()
+        .await?;
+    println!("{}", result.status); // 202 Accepted
 
+    // Accept and resolve an alert by its ID.
+    client.update().accept_alert(123).execute().await?;
+    client.update().resolve_alert(123).execute().await?;
+    Ok(())
+}
+```
+
+[`examples/quickstart.rs`](examples/quickstart.rs) runs the whole flow against your account:
+
+```sh
+ILERT_API_TOKEN=... ILERT_INTEGRATION_KEY=... cargo run --example quickstart
+```
+
+## Configuration
+
+`ILert::new()` uses the defaults. `ILert::new_with_opts(host, hbt_host, timeout_sec, caller_agent)` overrides them; pass `None` to keep a default.
+
+| Option | Default | Description |
+| --- | --- | --- |
+| `host` | `https://api.ilert.com` | Base URL of the ilert API. |
+| `hbt_host` | `https://beat.ilert.com` | Base URL for heartbeat monitor pings. |
+| `timeout_sec` | `25` | Request timeout in seconds. |
+| `caller_agent` | none | Prepended to the `User-Agent` header, e.g. `my-tool/1.0 ilert-rust/5.2.1`. |
+
+Authenticate with an API key (`client.auth_via_token(key)`, sent as `Authorization: Bearer <key>`). `auth_via_user(user, password)` sends legacy Basic authentication.
+
+## Usage
+
+Requests are built with `client.create()` (POST), `client.get()`, `client.update()` (PUT), `client.delete()` and `client.head()`, then sent with `.execute().await`. Bring the trait for the resource into scope, e.g. `EventApiResource` for `.event(...)`.
+
+`execute()` returns `Ok(BaseRequestResult)` for every HTTP response, including 4xx and 5xx: check `result.status`. The raw body is in `result.body_raw`; for `application/json` responses the parsed body is in `result.body_json`. An `Err(ILertError)` means the request could not be built or sent, or a JSON response could not be parsed.
+
+### Events
+
+```rust
+use ilert::ilert_builders::{EventApiResource, EventImage, EventLink, ILertEventType, ILertPriority};
+use serde_json::json;
+
+// An event with all optional fields
+client
+    .create()
+    .event_with_details(
+        "your-integration-key",
+        ILertEventType::ALERT,
+        Some("Host srv/mail01 is CRITICAL".to_string()),
+        Some("srv/mail01".to_string()),                  // alert key
+        Some("Disk /var is 98% full".to_string()),       // details
+        Some(ILertPriority::LOW),
+        Some(vec![EventImage::new("https://example.com/disk.png")]),
+        Some(vec![EventLink::new("https://example.com/runbooks/disk")]),
+        Some(json!({ "disk": "/var" })),                 // custom details
+        None,                                            // routing key
+        None,                                            // severity
+        None,                                            // labels
+        None,                                            // services
+    )
+    .execute()
+    .await?;
+
+// Resolve the alert with the same alert key
 client
     .create()
     .event(
-        "44c7afdc-0b3e-4344-b48a-5378a963231f",
-        ILertEventType::ALERT,
-        "Host srv/mail01 is CRITICAL", None)
+        "your-integration-key",
+        ILertEventType::RESOLVE,
+        None,
+        Some("srv/mail01".to_string()),
+    )
     .execute()
-    .await;
-
-// accept alert
-
-let accept_result = client
-    .update()
-    .accept_alert(123)
-    .execute()
-    .await
-    .unwrap();
-
-// resolve alert
-
-let resolve_result = client
-    .update()
-    .resolve_alert(123)
-    .execute()
-    .await
-    .unwrap();
-
-// fetch users
-
-let user_result = client
-    .get()
-    .skip(5)
-    .limit(10)
-    .filter("role", "RESPONDER")
-    .filter("role", "USER")
-    .users()
-    .execute()
-    .await
-    .unwrap();
-
-// ping a heartbeat
-
-client
-    .get()
-    .heartbeat("43c7afdc-0b3e-4344-b48a-5379a963241f")
-    .execute()
-    .await;
-
-// create detailed alert via event
-
-client
-.create()
-.event_with_details(
-    "8972f0d5d8c9cde78d79b6cc8fd",
-    ILertEventType::ALERT,
-    Some("Host srv/mail01 is CRITICAL".to_string()),
-    Some("bratwurst".to_string()),
-    Some("some detail message".to_string()),
-    Some(ILertPriority::LOW),
-    Some(vec![EventImage::new("https://i.giphy.com/media/VRhsYYBw8AE36/giphy.webp")]),
-    Some(vec![]),
-    Some(json!({"hehe": "test"})),
-    None)
-.execute()
-.await
-.unwrap();
-
-// add comment to alert via event
-
-client
-    .create()
-    .event_with_comment(
-        "8972f0d5d8c9cde78d79b6cc8fd",
-        Some("bratwurst".to_string()),
-        Some(vec![EventComment::new("Peter Parker", "a comment ![alt text picture](https://i.giphy.com/media/VRhsYYBw8AE36/giphy.webp)")]))
-    .execute()
-    .await
-    .unwrap();
-
-// resolve alert via event
-
-client
-    .create()
-    .event("8972f0d5d8c9cde78d79b6cc8fd",
-        ILertEventType::RESOLVE, None,
-        Some("bratwurst".to_string()))
-    .execute()
-    .await
-    .unwrap();
+    .await?;
 ```
 
-## Blocking
+Events are processed asynchronously: the API answers `202 Accepted` before the alert exists.
 
-If you are looking for a blocking version of the client pin the `3.x.x` versions in your Cargo.toml.
+### Alerts, users and other resources
 
-## Getting help
+```rust
+use ilert::ilert_builders::{AlertGetApiResource, UserGetApiResource};
 
-We are happy to respond to [GitHub issues][issues] as well.
+// Pending alerts, first page of 25
+let alerts = client
+    .get()
+    .filter("states", "PENDING")
+    .skip(0)
+    .limit(25)
+    .alerts()
+    .execute()
+    .await?;
 
-[issues]: https://github.com/iLert/ilert-rust/issues/new
+// Users with the RESPONDER role
+let users = client
+    .get()
+    .filter("role", "RESPONDER")
+    .users()
+    .execute()
+    .await?;
+```
 
-<br>
+The same pattern covers incidents (`IncidentGetApiResource`, `IncidentPostApiResource`, ...), services (`ServiceGetApiResource`, ...), schedules (`ScheduleGetApiResource`) and escalation policies (`EscalationPolicyGetApiResource`, `EscalationPolicyPutApiResource`). See the [API documentation](https://docs.rs/ilert) for every resource and the [ilert API reference](https://docs.ilert.com/developer-docs/rest-api/api-reference) for request and response fields.
 
-#### License
+### Heartbeats
 
-<sup>
-Licensed under either of <a href="LICENSE-APACHE">Apache License, Version
-2.0</a> or <a href="LICENSE-MIT">MIT license</a> at your option.
-</sup>
+```rust
+use ilert::ilert_builders::{HeartbeatApiResource, PingApiResource};
 
-<br>
+// Heartbeat monitor: pings https://beat.ilert.com/api/pings/<key>
+client.head().ping("your-heartbeat-monitor-key").execute().await?;
 
-<sub>
+// Legacy heartbeat alert source: pings https://api.ilert.com/api/heartbeats/<key>
+// (deprecated in this crate; use heartbeat monitors and ping() for new heartbeats)
+#[allow(deprecated)]
+client.get().heartbeat("your-heartbeat-alert-source-key").execute().await?;
+```
+
+## Versioning
+
+Releases follow [semantic versioning](https://semver.org) and are published to [crates.io](https://crates.io/crates/ilert) from a `vX.Y.Z` tag by the release workflow in this repository, after the tests pass. They are listed under [GitHub releases](https://github.com/iLert/ilert-rust/releases) and in [CHANGELOG.md](CHANGELOG.md).
+
+The minimum supported Rust version is 1.88 (`rust-version` in `Cargo.toml`); CI tests it alongside the latest stable release.
+
+Versions 4 and later are asynchronous. If you need a blocking client, pin `ilert = "3"`; it no longer receives updates.
+
+## Support
+
+- Bugs and feature requests: [GitHub issues](https://github.com/iLert/ilert-rust/issues).
+- ilert customers: [support@ilert.com](mailto:support@ilert.com), see [contact](https://docs.ilert.com/knowledge-base/contact).
+- Security issues: see [SECURITY.md](SECURITY.md).
+
+## License
+
+Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT) at your option.
+
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in ilert-rust by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
-</sub>
-

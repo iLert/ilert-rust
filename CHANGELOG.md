@@ -1,5 +1,15 @@
 # ilert-rust CHANGELOG
 
+## Unreleased, Version 5.2.1
+
+* removed the unused `env_logger` dependency, so it is no longer compiled into your project
+* updated `base64` to 0.23 (internal use only) and the other dependencies to their latest compatible versions
+* declared the minimum supported Rust version: `rust-version = "1.88"` (what the current dependency tree requires)
+* package metadata: license `MIT OR Apache-2.0`, matching the license files
+* code formatted with rustfmt; clippy findings fixed without API changes
+* added `examples/quickstart.rs`; the README examples are updated to the current API
+* releases are published from GitHub Actions with crates.io trusted publishing
+
 ## 2026-05-02, Version 5.2.0
 
 * added optional `caller_agent` parameter to `new_with_opts` to allow callers to identify themselves in the User-Agent header (e.g. `ilagent/0.9.0 ilert-rust/5.2.0`)
