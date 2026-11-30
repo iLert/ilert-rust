@@ -1,11 +1,36 @@
-# ilert-rust
+<p align="center">
+  <a href="https://www.ilert.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/iLert/ilert-rust/HEAD/.github/assets/ilert-logo-dark-mode.svg">
+      <img alt="ilert" src="https://raw.githubusercontent.com/iLert/ilert-rust/HEAD/.github/assets/ilert-logo.svg" width="160">
+    </picture>
+  </a>
+</p>
 
-[![crates.io](https://img.shields.io/crates/v/ilert.svg)](https://crates.io/crates/ilert)
-[![docs.rs](https://img.shields.io/docsrs/ilert)](https://docs.rs/ilert)
-[![CI](https://github.com/iLert/ilert-rust/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/iLert/ilert-rust/actions/workflows/ci.yml)
-[![rustc 1.88+](https://img.shields.io/badge/rustc-1.88+-lightgray.svg)](https://blog.rust-lang.org/2025/06/26/Rust-1.88.0/)
+<h1 align="center">ilert Rust client</h1>
 
-The official Rust client for the [ilert](https://www.ilert.com) REST API. It sends events to alert sources, pings heartbeats, and reads and changes alerts, incidents, services, users, schedules and escalation policies. The client is asynchronous (built on [reqwest](https://crates.io/crates/reqwest)), so calls run inside an async runtime such as [tokio](https://tokio.rs).
+<p align="center">
+  The official asynchronous Rust client for the ilert REST API.
+</p>
+
+<p align="center">
+  <a href="https://crates.io/crates/ilert"><img alt="crates.io" src="https://img.shields.io/crates/v/ilert"></a>
+  <a href="https://docs.rs/ilert"><img alt="docs.rs" src="https://img.shields.io/docsrs/ilert"></a>
+  <a href="https://github.com/iLert/ilert-rust/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/iLert/ilert-rust/actions/workflows/ci.yml/badge.svg?branch=master"></a>
+  <a href="https://blog.rust-lang.org/2025/06/26/Rust-1.88.0/"><img alt="rustc 1.88+" src="https://img.shields.io/badge/rustc-1.88+-blue"></a>
+  <a href="#license"><img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="https://docs.rs/ilert">API documentation</a> ·
+  <a href="https://docs.ilert.com/developer-docs/rest-api/api-reference">ilert API reference</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+---
+
+ilert-rust sends events to ilert alert sources, pings heartbeats, and reads and changes alerts, incidents, services, users, schedules and escalation policies. The client is asynchronous (built on [reqwest](https://crates.io/crates/reqwest)), so calls run inside an async runtime such as [tokio](https://tokio.rs).
 
 ## Requirements
 
@@ -166,11 +191,15 @@ The minimum supported Rust version is 1.88 (`rust-version` in `Cargo.toml`); CI 
 
 Versions 4 and later are asynchronous. If you need a blocking client, pin `ilert = "3"`; it no longer receives updates.
 
+## Contributing
+
+Bug reports, feature requests and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build and test the crate, and the [Code of Conduct](CODE_OF_CONDUCT.md).
+
 ## Support
 
-- Bugs and feature requests: [GitHub issues](https://github.com/iLert/ilert-rust/issues).
-- ilert customers: [support@ilert.com](mailto:support@ilert.com), see [contact](https://docs.ilert.com/knowledge-base/contact).
-- Security issues: see [SECURITY.md](SECURITY.md).
+- **Bugs and feature requests**: [GitHub issues](https://github.com/iLert/ilert-rust/issues/new/choose).
+- **ilert customers**: [support@ilert.com](mailto:support@ilert.com), see [contact options](https://docs.ilert.com/knowledge-base/contact).
+- **Security vulnerabilities**: please report them privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

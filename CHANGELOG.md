@@ -17,7 +17,7 @@
 ## 2026-03-19, Version 5.1.0
 
 * bumped dependencies
-* added tests and wiremock tests for certian endpoints
+* added tests and wiremock tests for certain endpoints
 * added new escalation policy resolve and level endpoints
 * added user by email endpoint
 
