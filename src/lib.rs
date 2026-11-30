@@ -1,3 +1,64 @@
+//! The official Rust client for the [ilert](https://www.ilert.com) REST API.
+//!
+//! The client is asynchronous: build a request from an [`ILert`](ilert::ILert) client and send
+//! it with `.execute().await` inside an async runtime such as [tokio](https://tokio.rs).
+//!
+//! # Example
+//!
+//! ```no_run
+//! use ilert::ilert::ILert;
+//! use ilert::ilert_builders::{AlertPutApiResource, EventApiResource, ILertEventType};
+//!
+//! # async fn run() -> Result<(), Box<dyn std::error::Error>> {
+//! let mut client = ILert::new()?;
+//! client.auth_via_token("your-api-key")?;
+//!
+//! // Open an alert on an API alert source.
+//! let result = client
+//!     .create()
+//!     .event(
+//!         "your-integration-key",
+//!         ILertEventType::ALERT,
+//!         Some("Host srv/mail01 is CRITICAL".to_string()),
+//!         Some("srv/mail01".to_string()), // alert key
+//!     )
+//!     .execute()
+//!     .await?;
+//! assert_eq!(result.status, 202);
+//!
+//! // Accept and resolve an alert by its ID.
+//! client.update().accept_alert(123).execute().await?;
+//! client.update().resolve_alert(123).execute().await?;
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! # Making requests
+//!
+//! Start a request with one of the client's methods, then pick the resource from a trait in
+//! [`ilert_builders`]. Bring the traits you use into scope.
+//!
+//! | Start with | HTTP method | Resource traits |
+//! | --- | --- | --- |
+//! | [`get()`](ilert::ILert::get) | `GET` | [`AlertGetApiResource`](ilert_builders::AlertGetApiResource), [`IncidentGetApiResource`](ilert_builders::IncidentGetApiResource), [`ServiceGetApiResource`](ilert_builders::ServiceGetApiResource), [`UserGetApiResource`](ilert_builders::UserGetApiResource), [`ScheduleGetApiResource`](ilert_builders::ScheduleGetApiResource), [`EscalationPolicyGetApiResource`](ilert_builders::EscalationPolicyGetApiResource) |
+//! | [`create()`](ilert::ILert::create) | `POST` | [`EventApiResource`](ilert_builders::EventApiResource), [`IncidentPostApiResource`](ilert_builders::IncidentPostApiResource), [`ServicePostApiResource`](ilert_builders::ServicePostApiResource), [`UserPostApiResource`](ilert_builders::UserPostApiResource) |
+//! | [`update()`](ilert::ILert::update) | `PUT` | [`AlertPutApiResource`](ilert_builders::AlertPutApiResource), [`IncidentPutApiResource`](ilert_builders::IncidentPutApiResource), [`ServicePutApiResource`](ilert_builders::ServicePutApiResource), [`EscalationPolicyPutApiResource`](ilert_builders::EscalationPolicyPutApiResource) |
+//! | [`delete()`](ilert::ILert::delete) | `DELETE` | [`IncidentDeleteApiResource`](ilert_builders::IncidentDeleteApiResource), [`ServiceDeleteApiResource`](ilert_builders::ServiceDeleteApiResource) |
+//! | [`head()`](ilert::ILert::head) | `HEAD` | [`PingApiResource`](ilert_builders::PingApiResource) (heartbeat monitors) |
+//!
+//! [`execute`](ilert_builders::BaseRequestExecutor::execute) returns `Ok` for every HTTP
+//! response, including 4xx and 5xx: check [`status`](ilert_builders::BaseRequestResult::status).
+//!
+//! See the [README](https://github.com/iLert/ilert-rust#readme) for more examples and the
+//! [ilert API reference](https://docs.ilert.com/developer-docs/rest-api/api-reference) for
+//! request and response fields.
+
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/iLert/ilert-rust/HEAD/.github/assets/ilert-icon.svg"
+)]
+#![doc(
+    html_favicon_url = "https://raw.githubusercontent.com/iLert/ilert-rust/HEAD/.github/assets/ilert-icon.svg"
+)]
 #![allow(dead_code, unused)]
 
 pub mod ilert;

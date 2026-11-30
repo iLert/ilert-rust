@@ -1,3 +1,5 @@
+//! Request builders and one trait per API resource.
+
 use base64;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use reqwest::StatusCode;
@@ -13,26 +15,39 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::engine::Engine as _;
 use std::error::Error;
 
+/// The type of an event sent to an alert source.
 pub enum ILertEventType {
+    /// Opens an alert, or adds to the open alert with the same alert key.
     ALERT,
+    /// Accepts the open alert with the same alert key.
     ACCEPT,
+    /// Resolves the open alert with the same alert key.
     RESOLVE,
+    /// Adds comments to the open alert with the same alert key.
     COMMENT,
 }
 
+/// The priority of the alert an event creates.
 pub enum ILertPriority {
+    /// High priority.
     HIGH,
+    /// Low priority.
     LOW,
 }
 
+/// An image attached to an event.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct EventImage {
+    /// URL of the image.
     pub src: String,
+    /// Link opened when the image is clicked.
     pub href: Option<String>,
+    /// Alternative text of the image.
     pub alt: Option<String>,
 }
 
 impl EventImage {
+    /// An image with this URL.
     pub fn new(src: &str) -> EventImage {
         EventImage {
             src: src.to_string(),
@@ -42,13 +57,17 @@ impl EventImage {
     }
 }
 
+/// A link attached to an event.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct EventLink {
+    /// URL of the link.
     pub href: String,
+    /// Text shown for the link.
     pub text: Option<String>,
 }
 
 impl EventLink {
+    /// A link to this URL.
     pub fn new(src: &str) -> EventLink {
         EventLink {
             href: src.to_string(),
@@ -57,13 +76,17 @@ impl EventLink {
     }
 }
 
+/// A comment added by a `COMMENT` event.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct EventComment {
+    /// Name shown as the author of the comment.
     pub creator: String,
+    /// Text of the comment.
     pub content: String,
 }
 
 impl EventComment {
+    /// A comment by `creator` with this text.
     pub fn new(creator: &str, content: &str) -> EventComment {
         EventComment {
             creator: creator.to_string(),
@@ -72,15 +95,19 @@ impl EventComment {
     }
 }
 
+/// An ilert service affected by an event, referenced by ID or alias.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct EventServiceRef {
+    /// ID of the service.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<i64>,
+    /// Alias of the service.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub alias: Option<String>,
 }
 
 impl EventServiceRef {
+    /// A reference by service alias.
     pub fn new(alias: &str) -> EventServiceRef {
         EventServiceRef {
             id: None,
@@ -88,6 +115,7 @@ impl EventServiceRef {
         }
     }
 
+    /// A reference by service ID.
     pub fn new_with_id(id: i64) -> EventServiceRef {
         EventServiceRef {
             id: Some(id),
@@ -97,6 +125,7 @@ impl EventServiceRef {
 }
 
 impl ILertEventType {
+    /// The event type as the API expects it, for example `"ALERT"`.
     pub fn as_str(&self) -> &str {
         match *self {
             ILertEventType::ALERT => "ALERT",
@@ -108,6 +137,7 @@ impl ILertEventType {
 
     // Part of the published API; renaming it to std::str::FromStr would be a breaking change.
     #[allow(clippy::should_implement_trait)]
+    /// Parses `"ALERT"`, `"ACCEPT"`, `"RESOLVE"` or `"COMMENT"`.
     pub fn from_str(val: &str) -> ILertResult<ILertEventType> {
         match val {
             "ALERT" => Ok(ILertEventType::ALERT),
@@ -120,6 +150,7 @@ impl ILertEventType {
 }
 
 impl ILertPriority {
+    /// The priority as the API expects it, `"HIGH"` or `"LOW"`.
     pub fn as_str(&self) -> &str {
         match *self {
             ILertPriority::HIGH => "HIGH",
@@ -129,6 +160,7 @@ impl ILertPriority {
 
     // Part of the published API; renaming it to std::str::FromStr would be a breaking change.
     #[allow(clippy::should_implement_trait)]
+    /// Parses `"HIGH"` or `"LOW"`.
     pub fn from_str(val: &str) -> ILertResult<ILertPriority> {
         match val {
             "HIGH" => Ok(ILertPriority::HIGH),
@@ -138,12 +170,18 @@ impl ILertPriority {
     }
 }
 
+/// Options of a request being built. The builder methods set them.
 #[derive(Debug, Clone)]
 pub struct BaseRequestOptions {
+    /// Path below `/api`, for example `/alerts`.
     pub path: Option<String>,
+    /// Full URL, built from the host and the path.
     pub url: Option<String>,
+    /// Request headers.
     pub headers: HeaderMap,
+    /// Request body (JSON).
     pub body: Option<String>,
+    /// Send the request to the heartbeat host instead of the API host.
     pub use_hbt_host: bool,
 }
 
@@ -154,6 +192,7 @@ impl Default for BaseRequestOptions {
 }
 
 impl BaseRequestOptions {
+    /// Empty options.
     pub fn new() -> BaseRequestOptions {
         BaseRequestOptions {
             path: None,
@@ -165,12 +204,17 @@ impl BaseRequestOptions {
     }
 }
 
+/// State shared by all request builders.
 #[derive(Debug, Clone)]
 pub struct BaseRequestBuilder<'a> {
     _ilert: &'a ILert,
+    /// Path, URL, headers and body of the request.
     pub options: BaseRequestOptions,
+    /// `start-index` query parameter, set by `skip`.
     pub start_index: Option<i64>,
+    /// `max-results` query parameter, set by `limit`.
     pub max_results: Option<i32>,
+    /// Further query parameters, set by `filter`.
     pub filters: Option<Vec<(String, String)>>,
 }
 
@@ -205,12 +249,20 @@ impl<'a> BaseRequestBuilder<'a> {
     }
 }
 
+/// The response to a request.
+///
+/// Returned for every HTTP response, including 4xx and 5xx: check [`status`](Self::status).
 #[derive(Debug)]
 pub struct BaseRequestResult {
+    /// The URL that was requested.
     pub url: String,
+    /// HTTP status code.
     pub status: StatusCode,
+    /// Response headers.
     pub headers: HeaderMap,
+    /// Response body as text.
     pub body_raw: Option<String>,
+    /// Response body parsed as JSON, for responses with the content type `application/json`.
     pub body_json: Option<Value>,
 }
 
@@ -232,8 +284,13 @@ impl BaseRequestResult {
     }
 }
 
+/// Sends a built request.
 #[async_trait]
 pub trait BaseRequestExecutor: Send + Sync {
+    /// Sends the request.
+    ///
+    /// Returns `Ok` for every HTTP response, including 4xx and 5xx. Returns `Err` if the request
+    /// could not be built or sent, or if a JSON response could not be parsed.
     async fn execute(&self) -> ILertResult<BaseRequestResult>;
 }
 
@@ -277,16 +334,29 @@ fn prepare_generic_request_builder(
 
 /* ### API Implementations ### */
 
+/// Pings a legacy heartbeat alert source. Available on [`ILert::get`](crate::ilert::ILert::get).
 pub trait HeartbeatApiResource {
+    /// `GET /api/heartbeats/{key}`: pings the legacy heartbeat alert source with this integration key.
+    ///
+    /// For heartbeat monitors, use [`PingApiResource::ping`].
     #[deprecated(since = "5.0.0", note = "please use `PingApiResource.ping` instead")]
     fn heartbeat(&mut self, key: &str) -> Box<&dyn BaseRequestExecutor>;
 }
 
+/// Pings a heartbeat monitor. Available on [`ILert::head`](crate::ilert::ILert::head).
 pub trait PingApiResource {
+    /// `HEAD /api/pings/{key}` on the heartbeat host (`https://beat.ilert.com` by default):
+    /// pings the heartbeat monitor with this integration key.
     fn ping(&mut self, key: &str) -> Box<&dyn BaseRequestExecutor>;
 }
 
+/// Sends events to an alert source. Available on [`ILert::create`](crate::ilert::ILert::create).
+///
+/// `api_key` is the integration key of the alert source. Events are processed asynchronously:
+/// the API answers `202 Accepted` before the alert exists. Events with the same alert key belong
+/// to the same alert.
 pub trait EventApiResource {
+    /// `POST /api/events`: an event with a summary and an alert key.
     fn event(
         &mut self,
         api_key: &str,
@@ -295,6 +365,9 @@ pub trait EventApiResource {
         alert_key: Option<String>,
     ) -> Box<&dyn BaseRequestExecutor>;
 
+    /// `POST /api/events`: an event with all optional fields (details, priority, images, links,
+    /// custom details, routing key, severity, labels and services). Pass `None` for fields you
+    /// do not need.
     // Part of the published API; changing the parameters would be a breaking change.
     #[allow(clippy::too_many_arguments)]
     fn event_with_details(
@@ -314,6 +387,7 @@ pub trait EventApiResource {
         services: Option<Vec<EventServiceRef>>,
     ) -> Box<&dyn BaseRequestExecutor>;
 
+    /// `POST /api/events`: a `COMMENT` event that adds comments to the alert with this alert key.
     fn event_with_comment(
         &mut self,
         api_key: &str,
@@ -324,30 +398,44 @@ pub trait EventApiResource {
 
 /* ### USERS ### */
 
+/// Reads users. Available on [`ILert::get`](crate::ilert::ILert::get).
 pub trait UserGetApiResource {
+    /// `GET /api/users`: lists users; use `skip`, `limit` and `filter` on the builder.
     fn users(&mut self) -> Box<&dyn BaseRequestExecutor>;
+    /// `GET /api/users/{id}`.
     fn user(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor>;
 }
 
+/// Searches users. Available on [`ILert::create`](crate::ilert::ILert::create).
 pub trait UserPostApiResource {
+    /// `POST /api/users/search-email`: finds the user with this email address.
     fn user_search_email(&mut self, email: &str) -> Box<&dyn BaseRequestExecutor>;
 }
 
 /* ### SCHEDULES ### */
 
+/// Reads schedules. Available on [`ILert::get`](crate::ilert::ILert::get).
 pub trait ScheduleGetApiResource {
+    /// `GET /api/schedules`.
     fn schedules(&mut self) -> Box<&dyn BaseRequestExecutor>;
+    /// `GET /api/schedules/{id}`.
     fn schedule(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor>;
+    /// `GET /api/schedules/{id}/shifts`.
     fn schedule_shifts(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor>;
 }
 
 /* ### ESCALATION POLICIES ### */
 
+/// Reads escalation policies. Available on [`ILert::get`](crate::ilert::ILert::get).
 pub trait EscalationPolicyGetApiResource {
+    /// `GET /api/escalation-policies/resolve?routing-key=...`: the escalation policy for a routing key.
     fn escalation_policy_resolve(&mut self, routing_key: &str) -> Box<&dyn BaseRequestExecutor>;
 }
 
+/// Changes escalation policies. Available on [`ILert::update`](crate::ilert::ILert::update).
 pub trait EscalationPolicyPutApiResource {
+    /// `PUT /api/escalation-policies/{id}/levels/{level}`: replaces one escalation level with
+    /// `entity` (JSON as described in the ilert API reference).
     fn escalation_policy_level_raw(
         &mut self,
         id: i64,
@@ -358,32 +446,49 @@ pub trait EscalationPolicyPutApiResource {
 
 /* ### ALERTS ### */
 
+/// Reads alerts. Available on [`ILert::get`](crate::ilert::ILert::get).
 pub trait AlertGetApiResource {
+    /// `GET /api/alerts`: lists alerts; use `skip`, `limit` and `filter` on the builder,
+    /// for example `filter("states", "PENDING")`.
     fn alerts(&mut self) -> Box<&dyn BaseRequestExecutor>;
+    /// `GET /api/alerts/{id}`.
     fn alert(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor>;
 }
 
+/// Changes alerts. Available on [`ILert::update`](crate::ilert::ILert::update).
 pub trait AlertPutApiResource {
     // alert_raw() leaving alert() open for a typed implementation
+    /// `PUT /api/alerts/{id}`: updates the alert with `entity` (JSON as described in the ilert
+    /// API reference).
     fn alert_raw(&mut self, id: i64, entity: &serde_json::Value) -> Box<&dyn BaseRequestExecutor>;
+    /// `PUT /api/alerts/{id}/accept`.
     fn accept_alert(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor>;
+    /// `PUT /api/alerts/{id}/resolve`.
     fn resolve_alert(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor>;
 }
 
 /* ### INCIDENTS ### */
 
+/// Reads incidents. Available on [`ILert::get`](crate::ilert::ILert::get).
 pub trait IncidentGetApiResource {
+    /// `GET /api/incidents`.
     fn incidents(&mut self) -> Box<&dyn BaseRequestExecutor>;
+    /// `GET /api/incidents/{id}`.
     fn incident(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor>;
 }
 
+/// Creates incidents. Available on [`ILert::create`](crate::ilert::ILert::create).
 pub trait IncidentPostApiResource {
     // incident_raw() leaving incident() open for a typed implementation
+    /// `POST /api/incidents`: creates an incident from `entity` (JSON as described in the ilert
+    /// API reference).
     fn incident_raw(&mut self, entity: &serde_json::Value) -> Box<&dyn BaseRequestExecutor>;
 }
 
+/// Changes incidents. Available on [`ILert::update`](crate::ilert::ILert::update).
 pub trait IncidentPutApiResource {
     // incident_raw() leaving incident() open for a typed implementation
+    /// `PUT /api/incidents/{id}`: updates the incident with `entity`.
     fn incident_raw(
         &mut self,
         id: i64,
@@ -391,40 +496,54 @@ pub trait IncidentPutApiResource {
     ) -> Box<&dyn BaseRequestExecutor>;
 }
 
+/// Deletes incidents. Available on [`ILert::delete`](crate::ilert::ILert::delete).
 pub trait IncidentDeleteApiResource {
+    /// `DELETE /api/incidents/{id}`.
     fn incident(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor>;
 }
 
 /* ### SERVICES ### */
 
+/// Reads services. Available on [`ILert::get`](crate::ilert::ILert::get).
 pub trait ServiceGetApiResource {
+    /// `GET /api/services`.
     fn services(&mut self) -> Box<&dyn BaseRequestExecutor>;
+    /// `GET /api/services/{id}`.
     fn service(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor>;
 }
 
+/// Creates services. Available on [`ILert::create`](crate::ilert::ILert::create).
 pub trait ServicePostApiResource {
     // service_raw() leaving service() open for a typed implementation
+    /// `POST /api/services`: creates a service from `entity` (JSON as described in the ilert API
+    /// reference).
     fn service_raw(&mut self, entity: &serde_json::Value) -> Box<&dyn BaseRequestExecutor>;
 }
 
+/// Changes services. Available on [`ILert::update`](crate::ilert::ILert::update).
 pub trait ServicePutApiResource {
     // service_raw() leaving service() open for a typed implementation
+    /// `PUT /api/services/{id}`: updates the service with `entity`.
     fn service_raw(&mut self, id: i64, entity: &serde_json::Value)
         -> Box<&dyn BaseRequestExecutor>;
 }
 
+/// Deletes services. Available on [`ILert::delete`](crate::ilert::ILert::delete).
 pub trait ServiceDeleteApiResource {
+    /// `DELETE /api/services/{id}`.
     fn service(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor>;
 }
 
 /* ### HEAD ### */
 
+/// Builds a `HEAD` request. Created by [`ILert::head`](crate::ilert::ILert::head).
 #[derive(Debug, Clone)]
 pub struct HeadRequestBuilder<'a> {
     builder: BaseRequestBuilder<'a>,
 }
 
 impl<'a> HeadRequestBuilder<'a> {
+    /// A new builder; usually created with [`ILert::head`](crate::ilert::ILert::head).
     pub fn new(_ilert: &'a ILert) -> HeadRequestBuilder<'a> {
         HeadRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),
@@ -481,28 +600,34 @@ impl PingApiResource for HeadRequestBuilder<'_> {
 
 /* ### GET ### */
 
+/// Builds a `GET` request. Created by [`ILert::get`](crate::ilert::ILert::get).
 #[derive(Debug, Clone)]
 pub struct GetRequestBuilder<'a> {
     builder: BaseRequestBuilder<'a>,
 }
 
 impl<'a> GetRequestBuilder<'a> {
+    /// A new builder; usually created with [`ILert::get`](crate::ilert::ILert::get).
     pub fn new(_ilert: &'a ILert) -> GetRequestBuilder<'a> {
         GetRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),
         }
     }
 
+    /// Skips the first `start_index` results (`start-index` query parameter).
     pub fn skip(mut self, start_index: i64) -> Self {
         self.builder.start_index = Some(start_index);
         self
     }
 
+    /// Returns at most `max_results` results (`max-results` query parameter).
     pub fn limit(mut self, max_results: i32) -> Self {
         self.builder.max_results = Some(max_results);
         self
     }
 
+    /// Adds the query parameter `key=val`, for example `filter("states", "PENDING")`.
+    /// Add the same key again to pass several values.
     pub fn filter(mut self, key: &str, val: &str) -> Self {
         self.builder.add_filter(key, val);
         self
@@ -669,12 +794,15 @@ impl ServiceGetApiResource for GetRequestBuilder<'_> {
 
 /* ### POST ### */
 
+/// Builds a `POST` request. Created by [`ILert::create`](crate::ilert::ILert::create).
 #[derive(Debug, Clone)]
 pub struct PostRequestBuilder<'a> {
+    /// The shared request state.
     pub builder: BaseRequestBuilder<'a>,
 }
 
 impl<'a> PostRequestBuilder<'a> {
+    /// A new builder; usually created with [`ILert::create`](crate::ilert::ILert::create).
     pub fn new(_ilert: &'a ILert, body: &str) -> PostRequestBuilder<'a> {
         PostRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),
@@ -862,12 +990,14 @@ impl ServicePostApiResource for PostRequestBuilder<'_> {
 
 /* ### PUT ### */
 
+/// Builds a `PUT` request. Created by [`ILert::update`](crate::ilert::ILert::update).
 #[derive(Debug, Clone)]
 pub struct PutRequestBuilder<'a> {
     builder: BaseRequestBuilder<'a>,
 }
 
 impl<'a> PutRequestBuilder<'a> {
+    /// A new builder; usually created with [`ILert::update`](crate::ilert::ILert::update).
     pub fn new(_ilert: &'a ILert, body: &str) -> PutRequestBuilder<'a> {
         PutRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),
@@ -991,12 +1121,14 @@ impl ServicePutApiResource for PutRequestBuilder<'_> {
 
 /* ### DELETE ### */
 
+/// Builds a `DELETE` request. Created by [`ILert::delete`](crate::ilert::ILert::delete).
 #[derive(Debug, Clone)]
 pub struct DeleteRequestBuilder<'a> {
     builder: BaseRequestBuilder<'a>,
 }
 
 impl<'a> DeleteRequestBuilder<'a> {
+    /// A new builder; usually created with [`ILert::delete`](crate::ilert::ILert::delete).
     pub fn new(_ilert: &'a ILert) -> DeleteRequestBuilder<'a> {
         DeleteRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),
