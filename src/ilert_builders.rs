@@ -1,23 +1,23 @@
-use reqwest::header::{HeaderMap, HeaderValue, HeaderName};
 use base64;
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use reqwest::StatusCode;
-use serde_json::{Result, Value};
-use serde_json::json;
 use serde_derive::{Deserialize, Serialize};
+use serde_json::json;
+use serde_json::{Result, Value};
 use std::collections::HashMap;
 
 use crate::ilert::ILert;
-use crate::ilert_error::{ILertResult, ILertError};
-use std::error::Error;
+use crate::ilert_error::{ILertError, ILertResult};
 use async_trait::async_trait;
-use base64::engine::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
+use base64::engine::Engine as _;
+use std::error::Error;
 
 pub enum ILertEventType {
     ALERT,
     ACCEPT,
     RESOLVE,
-    COMMENT
+    COMMENT,
 }
 
 pub enum ILertPriority {
@@ -29,7 +29,7 @@ pub enum ILertPriority {
 pub struct EventImage {
     pub src: String,
     pub href: Option<String>,
-    pub alt: Option<String>
+    pub alt: Option<String>,
 }
 
 impl EventImage {
@@ -37,7 +37,7 @@ impl EventImage {
         EventImage {
             src: src.to_string(),
             href: None,
-            alt: None
+            alt: None,
         }
     }
 }
@@ -45,14 +45,14 @@ impl EventImage {
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct EventLink {
     pub href: String,
-    pub text: Option<String>
+    pub text: Option<String>,
 }
 
 impl EventLink {
     pub fn new(src: &str) -> EventLink {
         EventLink {
             href: src.to_string(),
-            text: None
+            text: None,
         }
     }
 }
@@ -60,14 +60,14 @@ impl EventLink {
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct EventComment {
     pub creator: String,
-    pub content: String
+    pub content: String,
 }
 
 impl EventComment {
     pub fn new(creator: &str, content: &str) -> EventComment {
         EventComment {
             creator: creator.to_string(),
-            content: content.to_string()
+            content: content.to_string(),
         }
     }
 }
@@ -97,7 +97,6 @@ impl EventServiceRef {
 }
 
 impl ILertEventType {
-
     pub fn as_str(&self) -> &str {
         match *self {
             ILertEventType::ALERT => "ALERT",
@@ -107,6 +106,8 @@ impl ILertEventType {
         }
     }
 
+    // Part of the published API; renaming it to std::str::FromStr would be a breaking change.
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(val: &str) -> ILertResult<ILertEventType> {
         match val {
             "ALERT" => Ok(ILertEventType::ALERT),
@@ -119,7 +120,6 @@ impl ILertEventType {
 }
 
 impl ILertPriority {
-
     pub fn as_str(&self) -> &str {
         match *self {
             ILertPriority::HIGH => "HIGH",
@@ -127,6 +127,8 @@ impl ILertPriority {
         }
     }
 
+    // Part of the published API; renaming it to std::str::FromStr would be a breaking change.
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(val: &str) -> ILertResult<ILertPriority> {
         match val {
             "HIGH" => Ok(ILertPriority::HIGH),
@@ -169,18 +171,17 @@ pub struct BaseRequestBuilder<'a> {
     pub options: BaseRequestOptions,
     pub start_index: Option<i64>,
     pub max_results: Option<i32>,
-    pub filters: Option<Vec<(String, String)>>
+    pub filters: Option<Vec<(String, String)>>,
 }
 
 impl<'a> BaseRequestBuilder<'a> {
-
     fn new(_ilert: &'a ILert) -> BaseRequestBuilder<'a> {
         BaseRequestBuilder {
             _ilert,
             options: BaseRequestOptions::new(),
             start_index: None,
             max_results: None,
-            filters: None
+            filters: None,
         }
     }
 
@@ -193,12 +194,14 @@ impl<'a> BaseRequestBuilder<'a> {
     }
 
     fn add_filter(&mut self, key: &str, val: &str) {
-
         if self.filters.is_none() {
             self.filters = Some(Vec::new());
         }
 
-        self.filters.as_mut().unwrap().push((key.to_string(), val.to_string()));
+        self.filters
+            .as_mut()
+            .unwrap()
+            .push((key.to_string(), val.to_string()));
     }
 }
 
@@ -212,8 +215,13 @@ pub struct BaseRequestResult {
 }
 
 impl BaseRequestResult {
-
-     fn new(url: String, status: StatusCode, headers: HeaderMap, body_raw: Option<String>, body_json: Option<Value>) -> BaseRequestResult {
+    fn new(
+        url: String,
+        status: StatusCode,
+        headers: HeaderMap,
+        body_raw: Option<String>,
+        body_json: Option<Value>,
+    ) -> BaseRequestResult {
         BaseRequestResult {
             url,
             status,
@@ -229,8 +237,9 @@ pub trait BaseRequestExecutor: Send + Sync {
     async fn execute(&self) -> ILertResult<BaseRequestResult>;
 }
 
-fn prepare_generic_request_builder (builder: &BaseRequestBuilder) -> ILertResult<BaseRequestOptions> {
-
+fn prepare_generic_request_builder(
+    builder: &BaseRequestBuilder,
+) -> ILertResult<BaseRequestOptions> {
     let ilertref = builder._ilert;
     let mut options = builder.options.clone();
 
@@ -240,22 +249,28 @@ fn prepare_generic_request_builder (builder: &BaseRequestBuilder) -> ILertResult
 
     let url = match builder.options.use_hbt_host {
         true => ilertref.build_hbt_url(builder.options.path.as_ref().unwrap().as_str()),
-        false => ilertref.build_url(builder.options.path.as_ref().unwrap().as_str())
+        false => ilertref.build_url(builder.options.path.as_ref().unwrap().as_str()),
     };
     options.url = Some(url);
 
     match ilertref.api_token.clone() {
-        Some(token) => options.headers
-            .append("Authorization", HeaderValue::from_str(format!("Bearer {}", token).as_str()).unwrap()),
+        Some(token) => options.headers.append(
+            "Authorization",
+            HeaderValue::from_str(format!("Bearer {}", token).as_str()).unwrap(),
+        ),
         None => false,
     };
 
-    if let Some(user) = ilertref.auth_user.clone() { if let Some(psw) = ilertref.auth_psw.clone() {
-        let basic_string = format!("{}:{}", user.as_str(), psw.as_str());
-        let basic_auth_string = format!("Basic {}", BASE64.encode(basic_string.as_str()));
-        options.headers
-            .append("Authorization", HeaderValue::from_str(basic_auth_string.as_str()).unwrap());
-    } };
+    if let Some(user) = ilertref.auth_user.clone() {
+        if let Some(psw) = ilertref.auth_psw.clone() {
+            let basic_string = format!("{}:{}", user.as_str(), psw.as_str());
+            let basic_auth_string = format!("Basic {}", BASE64.encode(basic_string.as_str()));
+            options.headers.append(
+                "Authorization",
+                HeaderValue::from_str(basic_auth_string.as_str()).unwrap(),
+            );
+        }
+    };
 
     Ok(options)
 }
@@ -263,7 +278,7 @@ fn prepare_generic_request_builder (builder: &BaseRequestBuilder) -> ILertResult
 /* ### API Implementations ### */
 
 pub trait HeartbeatApiResource {
-    #[deprecated(since="5.0.0", note="please use `PingApiResource.ping` instead")]
+    #[deprecated(since = "5.0.0", note = "please use `PingApiResource.ping` instead")]
     fn heartbeat(&mut self, key: &str) -> Box<&dyn BaseRequestExecutor>;
 }
 
@@ -272,15 +287,39 @@ pub trait PingApiResource {
 }
 
 pub trait EventApiResource {
+    fn event(
+        &mut self,
+        api_key: &str,
+        event_type: ILertEventType,
+        summary: Option<String>,
+        alert_key: Option<String>,
+    ) -> Box<&dyn BaseRequestExecutor>;
 
-    fn event(&mut self, api_key: &str, event_type: ILertEventType, summary: Option<String>, alert_key: Option<String>) -> Box<&dyn BaseRequestExecutor>;
+    // Part of the published API; changing the parameters would be a breaking change.
+    #[allow(clippy::too_many_arguments)]
+    fn event_with_details(
+        &mut self,
+        api_key: &str,
+        event_type: ILertEventType,
+        summary: Option<String>,
+        alert_key: Option<String>,
+        details: Option<String>,
+        priority: Option<ILertPriority>,
+        images: Option<Vec<EventImage>>,
+        links: Option<Vec<EventLink>>,
+        custom_details: Option<serde_json::Value>,
+        routing_key: Option<String>,
+        severity: Option<i32>,
+        labels: Option<HashMap<String, String>>,
+        services: Option<Vec<EventServiceRef>>,
+    ) -> Box<&dyn BaseRequestExecutor>;
 
-    fn event_with_details(&mut self, api_key: &str, event_type: ILertEventType, summary: Option<String>,
-            alert_key: Option<String>, details: Option<String>, priority: Option<ILertPriority>, images: Option<Vec<EventImage>>,
-            links: Option<Vec<EventLink>>, custom_details: Option<serde_json::Value>, routing_key: Option<String>,
-            severity: Option<i32>, labels: Option<HashMap<String, String>>, services: Option<Vec<EventServiceRef>>) -> Box<&dyn BaseRequestExecutor>;
-
-    fn event_with_comment(&mut self, api_key: &str, alert_key: Option<String>, comments: Option<Vec<EventComment>>) -> Box<&dyn BaseRequestExecutor>;
+    fn event_with_comment(
+        &mut self,
+        api_key: &str,
+        alert_key: Option<String>,
+        comments: Option<Vec<EventComment>>,
+    ) -> Box<&dyn BaseRequestExecutor>;
 }
 
 /* ### USERS ### */
@@ -309,7 +348,12 @@ pub trait EscalationPolicyGetApiResource {
 }
 
 pub trait EscalationPolicyPutApiResource {
-    fn escalation_policy_level_raw(&mut self, id: i64, level: i32, entity: &serde_json::Value) -> Box<&dyn BaseRequestExecutor>;
+    fn escalation_policy_level_raw(
+        &mut self,
+        id: i64,
+        level: i32,
+        entity: &serde_json::Value,
+    ) -> Box<&dyn BaseRequestExecutor>;
 }
 
 /* ### ALERTS ### */
@@ -340,7 +384,11 @@ pub trait IncidentPostApiResource {
 
 pub trait IncidentPutApiResource {
     // incident_raw() leaving incident() open for a typed implementation
-    fn incident_raw(&mut self, id: i64, entity: &serde_json::Value) -> Box<&dyn BaseRequestExecutor>;
+    fn incident_raw(
+        &mut self,
+        id: i64,
+        entity: &serde_json::Value,
+    ) -> Box<&dyn BaseRequestExecutor>;
 }
 
 pub trait IncidentDeleteApiResource {
@@ -361,7 +409,8 @@ pub trait ServicePostApiResource {
 
 pub trait ServicePutApiResource {
     // service_raw() leaving service() open for a typed implementation
-    fn service_raw(&mut self, id: i64, entity: &serde_json::Value) -> Box<&dyn BaseRequestExecutor>;
+    fn service_raw(&mut self, id: i64, entity: &serde_json::Value)
+        -> Box<&dyn BaseRequestExecutor>;
 }
 
 pub trait ServiceDeleteApiResource {
@@ -376,7 +425,6 @@ pub struct HeadRequestBuilder<'a> {
 }
 
 impl<'a> HeadRequestBuilder<'a> {
-
     pub fn new(_ilert: &'a ILert) -> HeadRequestBuilder<'a> {
         HeadRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),
@@ -386,21 +434,18 @@ impl<'a> HeadRequestBuilder<'a> {
 
 #[async_trait]
 impl BaseRequestExecutor for HeadRequestBuilder<'_> {
-
     async fn execute(&self) -> ILertResult<BaseRequestResult> {
-
-        let options_result = prepare_generic_request_builder(&self.builder);
-        if options_result.is_err() {
-            return Err(options_result.unwrap_err());
-        }
-        let options = options_result.unwrap();
+        let options = prepare_generic_request_builder(&self.builder)?;
 
         if options.url.is_none() {
             return Err(ILertError::new("Failed to build url."));
         }
         let url = options.url.unwrap();
 
-        let mut request_builder = self.builder._ilert.http_client
+        let mut request_builder = self
+            .builder
+            ._ilert
+            .http_client
             .head(url.as_str())
             .headers(options.headers);
 
@@ -410,7 +455,7 @@ impl BaseRequestExecutor for HeadRequestBuilder<'_> {
             Ok(value) => value,
             Err(err) => {
                 return Err(ILertError::new(err.to_string().as_str()));
-            },
+            }
         };
 
         let response_status = response.status();
@@ -442,7 +487,6 @@ pub struct GetRequestBuilder<'a> {
 }
 
 impl<'a> GetRequestBuilder<'a> {
-
     pub fn new(_ilert: &'a ILert) -> GetRequestBuilder<'a> {
         GetRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),
@@ -467,21 +511,18 @@ impl<'a> GetRequestBuilder<'a> {
 
 #[async_trait]
 impl BaseRequestExecutor for GetRequestBuilder<'_> {
-
     async fn execute(&self) -> ILertResult<BaseRequestResult> {
-
-        let options_result = prepare_generic_request_builder(&self.builder);
-        if options_result.is_err() {
-            return Err(options_result.unwrap_err());
-        }
-        let options = options_result.unwrap();
+        let options = prepare_generic_request_builder(&self.builder)?;
 
         if options.url.is_none() {
             return Err(ILertError::new("Failed to build url."));
         }
         let url = options.url.unwrap();
 
-        let mut request_builder = self.builder._ilert.http_client
+        let mut request_builder = self
+            .builder
+            ._ilert
+            .http_client
             .get(url.as_str())
             .headers(options.headers);
 
@@ -503,7 +544,7 @@ impl BaseRequestExecutor for GetRequestBuilder<'_> {
             Ok(value) => value,
             Err(err) => {
                 return Err(ILertError::new(err.to_string().as_str()));
-            },
+            }
         };
 
         let response_status = response.status();
@@ -515,22 +556,22 @@ impl BaseRequestExecutor for GetRequestBuilder<'_> {
         };
 
         let body_json = match body_raw.clone() {
-            Some(raw_value) =>
-                match response_headers.get("content-type") {
-                    Some(ct_value) =>
-                        if ct_value.eq(&"application/json") {
-                            let parsed_json_result = serde_json::from_str(raw_value.as_str());
-                            match parsed_json_result {
-                                Ok(parsed_json) => Some(parsed_json),
-                                Err(err) => {
-                                    return Err(ILertError::new(err.to_string().as_str()));
-                                },
+            Some(raw_value) => match response_headers.get("content-type") {
+                Some(ct_value) => {
+                    if ct_value.eq(&"application/json") {
+                        let parsed_json_result = serde_json::from_str(raw_value.as_str());
+                        match parsed_json_result {
+                            Ok(parsed_json) => Some(parsed_json),
+                            Err(err) => {
+                                return Err(ILertError::new(err.to_string().as_str()));
                             }
-                        } else {
-                            None
-                        },
-                    None => None,
-                },
+                        }
+                    } else {
+                        None
+                    }
+                }
+                None => None,
+            },
             None => None,
         };
 
@@ -545,15 +586,14 @@ impl BaseRequestExecutor for GetRequestBuilder<'_> {
 }
 
 impl HeartbeatApiResource for GetRequestBuilder<'_> {
-
     fn heartbeat(&mut self, key: &str) -> Box<&dyn BaseRequestExecutor> {
-        self.builder.set_path(format!("/heartbeats/{}", key).as_str());
+        self.builder
+            .set_path(format!("/heartbeats/{}", key).as_str());
         Box::new(self)
     }
 }
 
 impl UserGetApiResource for GetRequestBuilder<'_> {
-
     fn users(&mut self) -> Box<&dyn BaseRequestExecutor> {
         self.builder.set_path("/users");
         Box::new(self)
@@ -566,7 +606,6 @@ impl UserGetApiResource for GetRequestBuilder<'_> {
 }
 
 impl ScheduleGetApiResource for GetRequestBuilder<'_> {
-
     fn schedules(&mut self) -> Box<&dyn BaseRequestExecutor> {
         self.builder.set_path("/schedules");
         Box::new(self)
@@ -578,13 +617,13 @@ impl ScheduleGetApiResource for GetRequestBuilder<'_> {
     }
 
     fn schedule_shifts(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor> {
-        self.builder.set_path(format!("/schedules/{}/shifts", id).as_str());
+        self.builder
+            .set_path(format!("/schedules/{}/shifts", id).as_str());
         Box::new(self)
     }
 }
 
 impl AlertGetApiResource for GetRequestBuilder<'_> {
-
     fn alerts(&mut self) -> Box<&dyn BaseRequestExecutor> {
         self.builder.set_path("/alerts");
         Box::new(self)
@@ -597,7 +636,6 @@ impl AlertGetApiResource for GetRequestBuilder<'_> {
 }
 
 impl IncidentGetApiResource for GetRequestBuilder<'_> {
-
     fn incidents(&mut self) -> Box<&dyn BaseRequestExecutor> {
         self.builder.set_path("/incidents");
         Box::new(self)
@@ -610,7 +648,6 @@ impl IncidentGetApiResource for GetRequestBuilder<'_> {
 }
 
 impl EscalationPolicyGetApiResource for GetRequestBuilder<'_> {
-
     fn escalation_policy_resolve(&mut self, routing_key: &str) -> Box<&dyn BaseRequestExecutor> {
         self.builder.set_path("/escalation-policies/resolve");
         self.builder.add_filter("routing-key", routing_key);
@@ -619,7 +656,6 @@ impl EscalationPolicyGetApiResource for GetRequestBuilder<'_> {
 }
 
 impl ServiceGetApiResource for GetRequestBuilder<'_> {
-
     fn services(&mut self) -> Box<&dyn BaseRequestExecutor> {
         self.builder.set_path("/services");
         Box::new(self)
@@ -639,7 +675,6 @@ pub struct PostRequestBuilder<'a> {
 }
 
 impl<'a> PostRequestBuilder<'a> {
-
     pub fn new(_ilert: &'a ILert, body: &str) -> PostRequestBuilder<'a> {
         PostRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),
@@ -649,21 +684,18 @@ impl<'a> PostRequestBuilder<'a> {
 
 #[async_trait]
 impl BaseRequestExecutor for PostRequestBuilder<'_> {
-
     async fn execute(&self) -> ILertResult<BaseRequestResult> {
-
-        let options_result = prepare_generic_request_builder(&self.builder);
-        if options_result.is_err() {
-            return Err(options_result.unwrap_err());
-        }
-        let options = options_result.unwrap();
+        let options = prepare_generic_request_builder(&self.builder)?;
 
         if options.url.is_none() {
             return Err(ILertError::new("Failed to build url."));
         }
         let url = options.url.unwrap();
 
-        let mut response_result = self.builder._ilert.http_client
+        let mut response_result = self
+            .builder
+            ._ilert
+            .http_client
             .post(url.as_str())
             .headers(options.headers);
 
@@ -676,7 +708,7 @@ impl BaseRequestExecutor for PostRequestBuilder<'_> {
             Ok(value) => value,
             Err(err) => {
                 return Err(ILertError::new(err.to_string().as_str()));
-            },
+            }
         };
 
         let response_status = response.status();
@@ -685,22 +717,22 @@ impl BaseRequestExecutor for PostRequestBuilder<'_> {
         let body_raw = (response.text().await).ok();
 
         let body_json = match body_raw.clone() {
-            Some(raw_value) =>
-                match response_headers.get("content-type") {
-                    Some(ct_value) =>
-                        if ct_value.eq(&"application/json") {
-                            let parsed_json_result = serde_json::from_str(raw_value.as_str());
-                            match parsed_json_result {
-                                Ok(parsed_json) => Some(parsed_json),
-                                Err(err) => {
-                                    return Err(ILertError::new(err.to_string().as_str()));
-                                },
+            Some(raw_value) => match response_headers.get("content-type") {
+                Some(ct_value) => {
+                    if ct_value.eq(&"application/json") {
+                        let parsed_json_result = serde_json::from_str(raw_value.as_str());
+                        match parsed_json_result {
+                            Ok(parsed_json) => Some(parsed_json),
+                            Err(err) => {
+                                return Err(ILertError::new(err.to_string().as_str()));
                             }
-                        } else {
-                            None
-                        },
-                    None => None,
-                },
+                        }
+                    } else {
+                        None
+                    }
+                }
+                None => None,
+            },
             None => None,
         };
 
@@ -715,9 +747,13 @@ impl BaseRequestExecutor for PostRequestBuilder<'_> {
 }
 
 impl EventApiResource for PostRequestBuilder<'_> {
-
-    fn event(&mut self, api_key: &str, event_type: ILertEventType, summary: Option<String>, alert_key: Option<String>) -> Box<&dyn BaseRequestExecutor> {
-
+    fn event(
+        &mut self,
+        api_key: &str,
+        event_type: ILertEventType,
+        summary: Option<String>,
+        alert_key: Option<String>,
+    ) -> Box<&dyn BaseRequestExecutor> {
         let json_body = json!({
             "integrationKey": api_key,
             "eventType": event_type.as_str(),
@@ -733,11 +769,22 @@ impl EventApiResource for PostRequestBuilder<'_> {
         Box::new(self)
     }
 
-    fn event_with_details(&mut self, api_key: &str, event_type: ILertEventType, summary: Option<String>,
-                          alert_key: Option<String>, details: Option<String>, priority: Option<ILertPriority>, images: Option<Vec<EventImage>>,
-        links: Option<Vec<EventLink>>, custom_details: Option<serde_json::Value>, routing_key: Option<String>,
-        severity: Option<i32>, labels: Option<HashMap<String, String>>, services: Option<Vec<EventServiceRef>>) -> Box<&dyn BaseRequestExecutor> {
-
+    fn event_with_details(
+        &mut self,
+        api_key: &str,
+        event_type: ILertEventType,
+        summary: Option<String>,
+        alert_key: Option<String>,
+        details: Option<String>,
+        priority: Option<ILertPriority>,
+        images: Option<Vec<EventImage>>,
+        links: Option<Vec<EventLink>>,
+        custom_details: Option<serde_json::Value>,
+        routing_key: Option<String>,
+        severity: Option<i32>,
+        labels: Option<HashMap<String, String>>,
+        services: Option<Vec<EventServiceRef>>,
+    ) -> Box<&dyn BaseRequestExecutor> {
         let priority = priority.map(|e_val| e_val.as_str().to_string());
 
         let json_body = json!({
@@ -764,8 +811,12 @@ impl EventApiResource for PostRequestBuilder<'_> {
         Box::new(self)
     }
 
-    fn event_with_comment(&mut self, api_key: &str, alert_key: Option<String>, comments: Option<Vec<EventComment>>) -> Box<&dyn BaseRequestExecutor> {
-
+    fn event_with_comment(
+        &mut self,
+        api_key: &str,
+        alert_key: Option<String>,
+        comments: Option<Vec<EventComment>>,
+    ) -> Box<&dyn BaseRequestExecutor> {
         let json_body = json!({
             "integrationKey": api_key,
             "eventType": ILertEventType::COMMENT.as_str(),
@@ -783,7 +834,6 @@ impl EventApiResource for PostRequestBuilder<'_> {
 }
 
 impl UserPostApiResource for PostRequestBuilder<'_> {
-
     fn user_search_email(&mut self, email: &str) -> Box<&dyn BaseRequestExecutor> {
         self.builder.set_path("/users/search-email");
         let json_body = json!({
@@ -795,7 +845,6 @@ impl UserPostApiResource for PostRequestBuilder<'_> {
 }
 
 impl IncidentPostApiResource for PostRequestBuilder<'_> {
-
     fn incident_raw(&mut self, entity: &Value) -> Box<&dyn BaseRequestExecutor> {
         self.builder.set_path("/incidents");
         self.builder.set_body(entity.to_string().as_str());
@@ -804,7 +853,6 @@ impl IncidentPostApiResource for PostRequestBuilder<'_> {
 }
 
 impl ServicePostApiResource for PostRequestBuilder<'_> {
-
     fn service_raw(&mut self, entity: &Value) -> Box<&dyn BaseRequestExecutor> {
         self.builder.set_path("/services");
         self.builder.set_body(entity.to_string().as_str());
@@ -820,7 +868,6 @@ pub struct PutRequestBuilder<'a> {
 }
 
 impl<'a> PutRequestBuilder<'a> {
-
     pub fn new(_ilert: &'a ILert, body: &str) -> PutRequestBuilder<'a> {
         PutRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),
@@ -830,21 +877,18 @@ impl<'a> PutRequestBuilder<'a> {
 
 #[async_trait]
 impl BaseRequestExecutor for PutRequestBuilder<'_> {
-
     async fn execute(&self) -> ILertResult<BaseRequestResult> {
-
-        let options_result = prepare_generic_request_builder(&self.builder);
-        if options_result.is_err() {
-            return Err(options_result.unwrap_err());
-        }
-        let options = options_result.unwrap();
+        let options = prepare_generic_request_builder(&self.builder)?;
 
         if options.url.is_none() {
             return Err(ILertError::new("Failed to build url."));
         }
         let url = options.url.unwrap();
 
-        let mut response_result = self.builder._ilert.http_client
+        let mut response_result = self
+            .builder
+            ._ilert
+            .http_client
             .put(url.as_str())
             .headers(options.headers);
 
@@ -857,7 +901,7 @@ impl BaseRequestExecutor for PutRequestBuilder<'_> {
             Ok(value) => value,
             Err(err) => {
                 return Err(ILertError::new(err.to_string().as_str()));
-            },
+            }
         };
 
         let response_status = response.status();
@@ -866,22 +910,22 @@ impl BaseRequestExecutor for PutRequestBuilder<'_> {
         let body_raw = (response.text().await).ok();
 
         let body_json = match body_raw.clone() {
-            Some(raw_value) =>
-                match response_headers.get("content-type") {
-                    Some(ct_value) =>
-                        if ct_value.eq(&"application/json") {
-                            let parsed_json_result = serde_json::from_str(raw_value.as_str());
-                            match parsed_json_result {
-                                Ok(parsed_json) => Some(parsed_json),
-                                Err(err) => {
-                                    return Err(ILertError::new(err.to_string().as_str()));
-                                },
+            Some(raw_value) => match response_headers.get("content-type") {
+                Some(ct_value) => {
+                    if ct_value.eq(&"application/json") {
+                        let parsed_json_result = serde_json::from_str(raw_value.as_str());
+                        match parsed_json_result {
+                            Ok(parsed_json) => Some(parsed_json),
+                            Err(err) => {
+                                return Err(ILertError::new(err.to_string().as_str()));
                             }
-                        } else {
-                            None
-                        },
-                    None => None,
-                },
+                        }
+                    } else {
+                        None
+                    }
+                }
+                None => None,
+            },
             None => None,
         };
 
@@ -896,7 +940,6 @@ impl BaseRequestExecutor for PutRequestBuilder<'_> {
 }
 
 impl AlertPutApiResource for PutRequestBuilder<'_> {
-
     fn alert_raw(&mut self, id: i64, entity: &Value) -> Box<&dyn BaseRequestExecutor> {
         self.builder.set_path(format!("/alerts/{}", id).as_str());
         self.builder.set_body(entity.to_string().as_str());
@@ -904,27 +947,33 @@ impl AlertPutApiResource for PutRequestBuilder<'_> {
     }
 
     fn accept_alert(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor> {
-        self.builder.set_path(format!("/alerts/{}/accept", id).as_str());
+        self.builder
+            .set_path(format!("/alerts/{}/accept", id).as_str());
         Box::new(self)
     }
 
     fn resolve_alert(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor> {
-        self.builder.set_path(format!("/alerts/{}/resolve", id).as_str());
+        self.builder
+            .set_path(format!("/alerts/{}/resolve", id).as_str());
         Box::new(self)
     }
 }
 
 impl EscalationPolicyPutApiResource for PutRequestBuilder<'_> {
-
-    fn escalation_policy_level_raw(&mut self, id: i64, level: i32, entity: &serde_json::Value) -> Box<&dyn BaseRequestExecutor> {
-        self.builder.set_path(format!("/escalation-policies/{}/levels/{}", id, level).as_str());
+    fn escalation_policy_level_raw(
+        &mut self,
+        id: i64,
+        level: i32,
+        entity: &serde_json::Value,
+    ) -> Box<&dyn BaseRequestExecutor> {
+        self.builder
+            .set_path(format!("/escalation-policies/{}/levels/{}", id, level).as_str());
         self.builder.set_body(entity.to_string().as_str());
         Box::new(self)
     }
 }
 
 impl IncidentPutApiResource for PutRequestBuilder<'_> {
-
     fn incident_raw(&mut self, id: i64, entity: &Value) -> Box<&dyn BaseRequestExecutor> {
         self.builder.set_path(format!("/incidents/{}", id).as_str());
         self.builder.set_body(entity.to_string().as_str());
@@ -933,7 +982,6 @@ impl IncidentPutApiResource for PutRequestBuilder<'_> {
 }
 
 impl ServicePutApiResource for PutRequestBuilder<'_> {
-
     fn service_raw(&mut self, id: i64, entity: &Value) -> Box<&dyn BaseRequestExecutor> {
         self.builder.set_path(format!("/services/{}", id).as_str());
         self.builder.set_body(entity.to_string().as_str());
@@ -949,7 +997,6 @@ pub struct DeleteRequestBuilder<'a> {
 }
 
 impl<'a> DeleteRequestBuilder<'a> {
-
     pub fn new(_ilert: &'a ILert) -> DeleteRequestBuilder<'a> {
         DeleteRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),
@@ -959,21 +1006,18 @@ impl<'a> DeleteRequestBuilder<'a> {
 
 #[async_trait]
 impl BaseRequestExecutor for DeleteRequestBuilder<'_> {
-
     async fn execute(&self) -> ILertResult<BaseRequestResult> {
-
-        let options_result = prepare_generic_request_builder(&self.builder);
-        if options_result.is_err() {
-            return Err(options_result.unwrap_err());
-        }
-        let options = options_result.unwrap();
+        let options = prepare_generic_request_builder(&self.builder)?;
 
         if options.url.is_none() {
             return Err(ILertError::new("Failed to build url."));
         }
         let url = options.url.unwrap();
 
-        let response_result = self.builder._ilert.http_client
+        let response_result = self
+            .builder
+            ._ilert
+            .http_client
             .delete(url.as_str())
             .headers(options.headers)
             .send()
@@ -983,7 +1027,7 @@ impl BaseRequestExecutor for DeleteRequestBuilder<'_> {
             Ok(value) => value,
             Err(err) => {
                 return Err(ILertError::new(err.to_string().as_str()));
-            },
+            }
         };
 
         let response_status = response.status();
@@ -995,22 +1039,22 @@ impl BaseRequestExecutor for DeleteRequestBuilder<'_> {
         };
 
         let body_json = match body_raw.clone() {
-            Some(raw_value) =>
-                match response_headers.get("content-type") {
-                    Some(ct_value) =>
-                        if ct_value.eq(&"application/json") {
-                            let parsed_json_result = serde_json::from_str(raw_value.as_str());
-                            match parsed_json_result {
-                                Ok(parsed_json) => Some(parsed_json),
-                                Err(err) => {
-                                    return Err(ILertError::new(err.to_string().as_str()));
-                                },
+            Some(raw_value) => match response_headers.get("content-type") {
+                Some(ct_value) => {
+                    if ct_value.eq(&"application/json") {
+                        let parsed_json_result = serde_json::from_str(raw_value.as_str());
+                        match parsed_json_result {
+                            Ok(parsed_json) => Some(parsed_json),
+                            Err(err) => {
+                                return Err(ILertError::new(err.to_string().as_str()));
                             }
-                        } else {
-                            None
-                        },
-                    None => None,
-                },
+                        }
+                    } else {
+                        None
+                    }
+                }
+                None => None,
+            },
             None => None,
         };
 
@@ -1025,7 +1069,6 @@ impl BaseRequestExecutor for DeleteRequestBuilder<'_> {
 }
 
 impl IncidentDeleteApiResource for DeleteRequestBuilder<'_> {
-
     fn incident(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor> {
         self.builder.set_path(format!("/incidents/{}", id).as_str());
         Box::new(self)
@@ -1033,7 +1076,6 @@ impl IncidentDeleteApiResource for DeleteRequestBuilder<'_> {
 }
 
 impl ServiceDeleteApiResource for DeleteRequestBuilder<'_> {
-
     fn service(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor> {
         self.builder.set_path(format!("/services/{}", id).as_str());
         Box::new(self)
