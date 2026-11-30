@@ -24,6 +24,8 @@ pub enum ILertEventType {
     /// Resolves the open alert with the same alert key.
     RESOLVE,
     /// Adds comments to the open alert with the same alert key.
+    ///
+    /// The ilert events API currently rejects `COMMENT` events with status 400.
     COMMENT,
 }
 
@@ -251,7 +253,8 @@ impl<'a> BaseRequestBuilder<'a> {
 
 /// The response to a request.
 ///
-/// Returned for every HTTP response, including 4xx and 5xx: check [`status`](Self::status).
+/// Returned for HTTP responses of every status, including 4xx and 5xx: check
+/// [`status`](Self::status).
 #[derive(Debug)]
 pub struct BaseRequestResult {
     /// The URL that was requested.
@@ -262,7 +265,8 @@ pub struct BaseRequestResult {
     pub headers: HeaderMap,
     /// Response body as text.
     pub body_raw: Option<String>,
-    /// Response body parsed as JSON, for responses with the content type `application/json`.
+    /// Response body parsed as JSON, for responses whose `Content-Type` header is exactly
+    /// `application/json`; `None` otherwise.
     pub body_json: Option<Value>,
 }
 
@@ -289,8 +293,11 @@ impl BaseRequestResult {
 pub trait BaseRequestExecutor: Send + Sync {
     /// Sends the request.
     ///
-    /// Returns `Ok` for every HTTP response, including 4xx and 5xx. Returns `Err` if the request
-    /// could not be built or sent, or if a JSON response could not be parsed.
+    /// Returns `Ok` for HTTP responses of every status, including 4xx and 5xx. Returns `Err` if
+    /// the request could not be built, if no complete response arrived (for example a connection
+    /// error or a timeout; the server may have processed the request anyway), or if a response
+    /// with the content type `application/json` does not contain valid JSON, which includes an
+    /// empty body.
     async fn execute(&self) -> ILertResult<BaseRequestResult>;
 }
 
@@ -391,6 +398,8 @@ pub trait EventApiResource {
     ) -> Box<&dyn BaseRequestExecutor>;
 
     /// `POST /api/events`: a `COMMENT` event that adds comments to the alert with this alert key.
+    ///
+    /// The ilert events API currently rejects `COMMENT` events with status 400.
     fn event_with_comment(
         &mut self,
         api_key: &str,
@@ -403,7 +412,7 @@ pub trait EventApiResource {
 
 /// Reads users. Available on [`ILert::get`](crate::ilert::ILert::get).
 pub trait UserGetApiResource {
-    /// `GET /api/users`: lists users; use `skip`, `limit` and `filter` on the builder.
+    /// `GET /api/users`: lists users; use `skip` and `limit` on the builder for paging.
     fn users(&mut self) -> Box<&dyn BaseRequestExecutor>;
     /// `GET /api/users/{id}`.
     fn user(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor>;
@@ -501,7 +510,8 @@ pub trait IncidentPutApiResource {
 
 /// Deletes incidents. Available on [`ILert::delete`](crate::ilert::ILert::delete).
 pub trait IncidentDeleteApiResource {
-    /// `DELETE /api/incidents/{id}`.
+    /// `DELETE /api/incidents/{id}`. This endpoint is not part of the
+    /// [ilert API reference](https://docs.ilert.com/developer-docs/rest-api/api-reference).
     fn incident(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor>;
 }
 

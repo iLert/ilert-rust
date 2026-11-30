@@ -46,8 +46,10 @@
 //! | [`delete()`](ilert::ILert::delete) | `DELETE` | [`IncidentDeleteApiResource`](ilert_builders::IncidentDeleteApiResource), [`ServiceDeleteApiResource`](ilert_builders::ServiceDeleteApiResource) |
 //! | [`head()`](ilert::ILert::head) | `HEAD` | [`PingApiResource`](ilert_builders::PingApiResource) (heartbeat monitors) |
 //!
-//! [`execute`](ilert_builders::BaseRequestExecutor::execute) returns `Ok` for every HTTP
-//! response, including 4xx and 5xx: check [`status`](ilert_builders::BaseRequestResult::status).
+//! [`execute`](ilert_builders::BaseRequestExecutor::execute) returns `Ok` for HTTP responses of
+//! every status, including 4xx and 5xx: check [`status`](ilert_builders::BaseRequestResult::status).
+//! It returns `Err` if the request could not be built or sent, if no complete response arrived,
+//! or if a JSON response could not be parsed.
 //!
 //! See the [README](https://github.com/iLert/ilert-rust#readme) for more examples and the
 //! [ilert API reference](https://docs.ilert.com/developer-docs/rest-api/api-reference) for

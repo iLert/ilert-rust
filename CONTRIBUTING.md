@@ -32,6 +32,8 @@ cargo +1.88 test --locked                            # minimum supported Rust ve
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
+cargo audit --deny warnings                          # needs cargo-audit: cargo install cargo-audit
+cargo package --locked                               # builds the crate from its packaged sources
 ```
 
 The integration tests in `tests/integration.rs` run against a local mock server ([wiremock](https://crates.io/crates/wiremock)) and need no ilert account. To try the client against your account, run the example:
@@ -44,7 +46,8 @@ ILERT_API_TOKEN=... ILERT_INTEGRATION_KEY=... cargo run --example quickstart
 
 | Path | Contents |
 | --- | --- |
-| `src/ilert.rs` | The client: configuration, authentication, request builders |
+| `src/lib.rs` | Crate documentation and modules |
+| `src/ilert.rs` | The client: configuration, authentication, starting requests |
 | `src/ilert_builders.rs` | Request builders and one trait per API resource |
 | `src/ilert_error.rs` | The error type |
 | `tests/integration.rs` | Integration tests against a mock server |
@@ -62,7 +65,9 @@ A maintainer reviews every pull request. CI must pass before it is merged.
 
 ## Releases
 
-Maintainers set the new version in `Cargo.toml`, add the `CHANGELOG.md` entry, merge to `master` and push the tag `v<version>`. The release workflow runs CI, publishes the crate to crates.io with [trusted publishing](https://crates.io/docs/trusted-publishing) and creates the GitHub release.
+Maintainers set the new version in `Cargo.toml`, add the dated `CHANGELOG.md` entry, merge to `master` and push the tag `v<version>`, for example `v5.2.1`, on the merged commit. Releases up to 5.2.0 were tagged without the `v`.
+
+The release workflow checks that the tag matches `Cargo.toml` and is on `master`, runs CI, publishes the crate to crates.io with [trusted publishing](https://crates.io/docs/trusted-publishing) and creates the GitHub release.
 
 ## License
 

@@ -43,6 +43,7 @@ ilert-rust sends events to ilert alert sources, pings heartbeats, and reads and 
 ```sh
 cargo add ilert
 cargo add tokio --features macros,rt-multi-thread
+cargo add serde_json # for custom details in events
 ```
 
 ## Quick start
@@ -99,7 +100,7 @@ Authenticate with an API key (`client.auth_via_token(key)`, sent as `Authorizati
 
 Requests are built with `client.create()` (POST), `client.get()`, `client.update()` (PUT), `client.delete()` and `client.head()`, then sent with `.execute().await`. Bring the trait for the resource into scope, e.g. `EventApiResource` for `.event(...)`.
 
-`execute()` returns `Ok(BaseRequestResult)` for every HTTP response, including 4xx and 5xx: check `result.status`. The raw body is in `result.body_raw`; for `application/json` responses the parsed body is in `result.body_json`. An `Err(ILertError)` means the request could not be built or sent, or a JSON response could not be parsed.
+`execute()` returns `Ok(BaseRequestResult)` for HTTP responses of every status, including 4xx and 5xx: check `result.status`. The raw body is in `result.body_raw`; for `application/json` responses the parsed body is in `result.body_json`. An `Err(ILertError)` means the request could not be built, no complete response arrived (for example a connection error or a timeout, after which the server may still have processed the request), or a JSON response could not be parsed.
 
 ### Events
 
@@ -158,10 +159,11 @@ let alerts = client
     .execute()
     .await?;
 
-// Users with the RESPONDER role
+// Users, first page of 50
 let users = client
     .get()
-    .filter("role", "RESPONDER")
+    .skip(0)
+    .limit(50)
     .users()
     .execute()
     .await?;

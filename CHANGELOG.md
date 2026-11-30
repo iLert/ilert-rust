@@ -5,10 +5,13 @@
 * removed the unused `env_logger` dependency, so it is no longer compiled into your project
 * updated `base64` to 0.23 (internal use only) and the other dependencies to their latest compatible versions
 * declared the minimum supported Rust version: `rust-version = "1.88"` (what the current dependency tree requires)
-* package metadata: license `MIT OR Apache-2.0`, matching the license files
+* package metadata: license `MIT OR Apache-2.0`, matching the license files; `LICENSE-APACHE` now contains the full license text
 * code formatted with rustfmt; clippy findings fixed without API changes
+* the `Debug` output of `ILert` no longer contains the API key or the password, the `Authorization` header is marked as sensitive, and debug log lines no longer contain heartbeat integration keys
+* an API key or `caller_agent` with characters that are not allowed in an HTTP header, such as line breaks, now returns an error instead of panicking
+* documented every public item, including that the ilert events API currently rejects `COMMENT` events
 * added `examples/quickstart.rs`; the README examples are updated to the current API
-* releases are published from GitHub Actions with crates.io trusted publishing
+* releases are published from GitHub Actions with crates.io trusted publishing; release tags now have the form `v5.2.1`
 
 ## 2026-05-02, Version 5.2.0
 

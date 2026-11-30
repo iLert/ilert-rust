@@ -17,10 +17,20 @@ use std::time::Duration;
 
 use ilert::ilert::ILert;
 use ilert::ilert_builders::{
-    AlertGetApiResource, AlertPutApiResource, EventApiResource, EventImage, EventLink,
-    ILertEventType, ILertPriority, PingApiResource, UserGetApiResource,
+    AlertGetApiResource, AlertPutApiResource, BaseRequestResult, EventApiResource, EventImage,
+    EventLink, ILertEventType, ILertPriority, PingApiResource, UserGetApiResource,
 };
 use serde_json::json;
+
+/// Prints the status, or fails with the status and body if it is not the expected one.
+fn check(what: &str, result: &BaseRequestResult, expected: u16) -> Result<(), Box<dyn Error>> {
+    if result.status.as_u16() != expected {
+        let body = result.body_raw.as_deref().unwrap_or_default();
+        return Err(format!("{what}: expected {expected}, got {}: {body}", result.status).into());
+    }
+    println!("{what}: {}", result.status);
+    Ok(())
+}
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
@@ -50,9 +60,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
         )
         .execute()
         .await?;
-    println!("alert event: {}", result.status);
+    check("alert event", &result, 202)?;
 
-    // Add details, an image, a link and custom fields to the same alert.
+    // A second ALERT event with the same alert key, with details, an image, a link and custom
+    // fields. ilert adds it to the event log of the open alert.
     let result = client
         .create()
         .event_with_details(
@@ -72,9 +83,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
         )
         .execute()
         .await?;
-    println!("detailed event: {}", result.status);
+    check("detailed event", &result, 202)?;
 
-    // Events are processed asynchronously: wait for the alert to appear.
+    // Events are processed asynchronously: wait for the alert to appear among the first 100
+    // pending alerts.
     let mut alert_id = None;
     for _ in 0..20 {
         let alerts = client
@@ -84,6 +96,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
             .alerts()
             .execute()
             .await?;
+        check("list pending alerts", &alerts, 200)?;
         alert_id = alerts
             .body_json
             .as_ref()
@@ -100,9 +113,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
     // Accept and resolve the alert through the REST API.
     let result = client.update().accept_alert(alert_id).execute().await?;
-    println!("accept: {}", result.status);
+    check("accept", &result, 200)?;
     let result = client.update().resolve_alert(alert_id).execute().await?;
-    println!("resolve: {}", result.status);
+    check("resolve", &result, 200)?;
 
     // A RESOLVE event with the same alert key resolves it as well.
     let result = client
@@ -115,23 +128,16 @@ async fn main() -> Result<(), Box<dyn Error>> {
         )
         .execute()
         .await?;
-    println!("resolve event: {}", result.status);
+    check("resolve event", &result, 202)?;
 
-    // List users, with paging and filters.
-    let users = client
-        .get()
-        .skip(0)
-        .limit(10)
-        .filter("role", "RESPONDER")
-        .users()
-        .execute()
-        .await?;
-    println!("users: {}", users.status);
+    // List users, with paging.
+    let users = client.get().skip(0).limit(10).users().execute().await?;
+    check("users", &users, 200)?;
 
     // Ping a heartbeat monitor.
     if let Ok(heartbeat_key) = env::var("ILERT_HEARTBEAT_KEY") {
         let result = client.head().ping(&heartbeat_key).execute().await?;
-        println!("heartbeat ping: {}", result.status);
+        check("heartbeat ping", &result, 202)?;
     }
 
     Ok(())
