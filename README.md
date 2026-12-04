@@ -109,7 +109,17 @@ Authenticate with an API key: `client.auth_via_token(key)` sends `Authorization:
 
 Requests are built with `client.create()` (POST), `client.get()`, `client.update()` (PUT), `client.delete()` and `client.head()`, then sent with `.execute().await`. Bring the trait for the resource into scope, e.g. `EventApiResource` for `.event(...)`.
 
-`execute()` returns `Ok(BaseRequestResult)` for HTTP responses of every status, including 4xx and 5xx: check `result.status`. The raw body is in `result.body_raw`; for responses whose `Content-Type` is exactly `application/json`, the parsed body is in `result.body_json`. If the body could not be read completely, both are `None`. An `Err(ILertError)` means the request could not be built, no response arrived (for example a connection error, or a timeout before the response headers, after which the server may still have processed the request), or a JSON response could not be parsed.
+`execute()` returns `Ok(BaseRequestResult)` for HTTP responses of every status, including 4xx and 5xx:
+
+- Check `result.status`.
+- The raw body is in `result.body_raw`; for responses whose `Content-Type` is exactly `application/json`, the parsed body is in `result.body_json`.
+- If the body could not be read completely, both are `None`.
+
+An `Err(ILertError)` means one of these:
+
+- the request could not be built;
+- no response arrived, for example after a connection error, or a timeout before the response headers, after which the server may still have processed the request;
+- a JSON response could not be parsed.
 
 ### Events
 
