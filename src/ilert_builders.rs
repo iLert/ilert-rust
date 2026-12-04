@@ -177,7 +177,8 @@ impl ILertPriority {
 pub struct BaseRequestOptions {
     /// Path below `/api`, for example `/alerts`.
     pub path: Option<String>,
-    /// Not set by the builders: `execute()` builds the URL from the host and `path`.
+    /// Ignored: `execute()` always builds the URL from the API host (the heartbeat host with
+    /// `use_hbt_host`) and `path`.
     pub url: Option<String>,
     /// Request headers.
     pub headers: HeaderMap,
@@ -210,7 +211,7 @@ impl BaseRequestOptions {
 #[derive(Debug, Clone)]
 pub struct BaseRequestBuilder<'a> {
     _ilert: &'a ILert,
-    /// Path, URL, headers and body of the request.
+    /// Path, headers and body of the request.
     pub options: BaseRequestOptions,
     /// `start-index` query parameter, set by `skip`.
     pub start_index: Option<i64>,

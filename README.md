@@ -30,7 +30,7 @@
 
 ---
 
-ilert-rust sends events to ilert alert sources, pings heartbeats, reads alerts, incidents, services, users, schedules and escalation policies, and changes alerts, incidents, services and escalation policies. The client is asynchronous and built on [reqwest](https://crates.io/crates/reqwest), so calls run inside a [Tokio](https://tokio.rs) 1.x runtime; under another async runtime, `execute()` panics.
+ilert-rust sends events to ilert alert sources, pings heartbeats, reads alerts, incidents, services, users, schedules and escalation policies, and changes alerts, incidents, services and escalation policies. The client is asynchronous and built on [reqwest](https://crates.io/crates/reqwest), so calls run inside a [Tokio](https://tokio.rs) 1.x runtime; outside a Tokio runtime context, `execute()` panics.
 
 ## Requirements
 

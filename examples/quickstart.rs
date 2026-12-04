@@ -49,7 +49,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     )?;
     client.auth_via_token(&api_token)?;
 
-    // Open an alert. Events with the same alert key belong to the same alert.
+    // Open an alert. Later events with this alert key go to it while it is open.
     let alert_key = format!("quickstart-{}", std::process::id());
     let result = client
         .create()
@@ -118,7 +118,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let result = client.update().resolve_alert(alert_id).execute().await?;
     check("resolve", &result, 200)?;
 
-    // A RESOLVE event with the same alert key resolves it as well.
+    // A RESOLVE event with the same alert key, as a monitoring tool sends when the problem is
+    // gone. It goes to the open alert with that key; this one is resolved already, so nothing
+    // changes.
     let result = client
         .create()
         .event(
