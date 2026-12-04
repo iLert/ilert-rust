@@ -7,7 +7,7 @@
 //!
 //! ```no_run
 //! use ilert::ilert::ILert;
-//! use ilert::ilert_builders::{AlertPutApiResource, EventApiResource, ILertEventType};
+//! use ilert::ilert_builders::{AlertGetApiResource, EventApiResource, ILertEventType};
 //!
 //! # async fn run() -> Result<(), Box<dyn std::error::Error>> {
 //! let mut client = ILert::new()?;
@@ -26,9 +26,16 @@
 //!     .await?;
 //! assert_eq!(result.status, 202);
 //!
-//! // Accept and resolve an alert by its ID.
-//! client.update().accept_alert(123).execute().await?;
-//! client.update().resolve_alert(123).execute().await?;
+//! // Resolve it with an event with the same alert key.
+//! client
+//!     .create()
+//!     .event("your-integration-key", ILertEventType::RESOLVE, None, Some("srv/mail01".to_string()))
+//!     .execute()
+//!     .await?;
+//!
+//! // List the pending alerts through the REST API, which needs the API key.
+//! let alerts = client.get().filter("states", "PENDING").alerts().execute().await?;
+//! println!("{:?}", alerts.body_json);
 //! # Ok(())
 //! # }
 //! ```

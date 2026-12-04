@@ -30,7 +30,7 @@
 
 ---
 
-ilert-rust sends events to ilert alert sources, pings heartbeats, and reads and changes alerts, incidents, services, users, schedules and escalation policies. The client is asynchronous (built on [reqwest](https://crates.io/crates/reqwest)), so calls run inside an async runtime such as [tokio](https://tokio.rs).
+ilert-rust sends events to ilert alert sources, pings heartbeats, reads alerts, incidents, services, users, schedules and escalation policies, and changes alerts, incidents, services and escalation policies. The client is asynchronous (built on [reqwest](https://crates.io/crates/reqwest)), so calls run inside an async runtime such as [tokio](https://tokio.rs).
 
 ## Requirements
 
@@ -48,9 +48,11 @@ cargo add serde_json # for custom details in events
 
 ## Quick start
 
+The example opens a real alert, so use an alert source whose escalation policy notifies no one.
+
 ```rust
 use ilert::ilert::ILert;
-use ilert::ilert_builders::{AlertPutApiResource, EventApiResource, ILertEventType};
+use ilert::ilert_builders::{AlertGetApiResource, EventApiResource, ILertEventType};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -70,14 +72,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await?;
     println!("{}", result.status); // 202 Accepted
 
-    // Accept and resolve an alert by its ID.
-    client.update().accept_alert(123).execute().await?;
-    client.update().resolve_alert(123).execute().await?;
+    // Resolve it with an event with the same alert key.
+    client
+        .create()
+        .event("your-integration-key", ILertEventType::RESOLVE, None, Some("srv/mail01".to_string()))
+        .execute()
+        .await?;
+
+    // List the pending alerts through the REST API, which needs the API key.
+    let alerts = client.get().filter("states", "PENDING").alerts().execute().await?;
+    println!("{:?}", alerts.body_json);
     Ok(())
 }
 ```
 
-[`examples/quickstart.rs`](examples/quickstart.rs) runs the whole flow against your account. It opens a real alert before it accepts and resolves it, so use an alert source whose escalation policy notifies no one:
+[`examples/quickstart.rs`](examples/quickstart.rs) runs a longer flow against your account: it also looks up the alert, accepts and resolves it by its ID, lists users and pings a heartbeat monitor. It opens a real alert as well:
 
 ```sh
 ILERT_API_TOKEN=... ILERT_INTEGRATION_KEY=... cargo run --example quickstart
