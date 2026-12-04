@@ -7,7 +7,8 @@
 //!
 //! Environment:
 //! - `ILERT_API_TOKEN`: an ilert API key (for alerts and users)
-//! - `ILERT_INTEGRATION_KEY`: the integration key of an API alert source
+//! - `ILERT_INTEGRATION_KEY`: the integration key of an API alert source. The example opens a
+//!   real alert, so use an alert source whose escalation policy notifies no one.
 //! - `ILERT_HEARTBEAT_KEY` (optional): the integration key of a heartbeat monitor
 //! - `ILERT_API_HOST`, `ILERT_BEAT_HOST` (optional): other API and heartbeat hosts
 

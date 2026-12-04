@@ -19,7 +19,7 @@ Do not report security vulnerabilities in issues. Follow the [security policy](S
 ### Prerequisites
 
 - Rust stable, installed with [rustup](https://rustup.rs), with the `clippy` and `rustfmt` components
-- Rust 1.88, to check the minimum supported version (`rustup toolchain install 1.88`)
+- Rust 1.88, the oldest version CI tests (`rustup toolchain install 1.88`)
 
 ### Build, test and lint
 
@@ -28,7 +28,7 @@ These are the checks CI runs on every pull request:
 ```sh
 cargo build --locked --all-targets
 cargo test --locked
-cargo +1.88 test --locked                            # minimum supported Rust version
+cargo +1.88 test --locked                            # the oldest Rust version CI tests
 cargo fmt --check
 cargo clippy --locked --all-targets -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps
@@ -36,7 +36,7 @@ cargo audit --deny warnings                          # needs cargo-audit: cargo 
 cargo package --locked                               # builds the crate from its packaged sources
 ```
 
-The integration tests in `tests/integration.rs` run against a local mock server ([wiremock](https://crates.io/crates/wiremock)) and need no ilert account. To try the client against your account, run the example:
+The integration tests in `tests/integration.rs` run against a local mock server ([wiremock](https://crates.io/crates/wiremock)) and need no ilert account. To try the client against your account, run the example. It opens a real alert, so use an alert source whose escalation policy notifies no one:
 
 ```sh
 ILERT_API_TOKEN=... ILERT_INTEGRATION_KEY=... cargo run --example quickstart

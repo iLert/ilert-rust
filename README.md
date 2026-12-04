@@ -34,7 +34,7 @@ ilert-rust sends events to ilert alert sources, pings heartbeats, and reads and 
 
 ## Requirements
 
-- Rust 1.88 or later.
+- Rust 1.88 or later (see [Versioning](#versioning)).
 - An async runtime, for example tokio.
 - An ilert API key for the REST API calls. Sending events and pinging heartbeats only needs the integration key of the alert source or heartbeat monitor.
 
@@ -77,7 +77,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-[`examples/quickstart.rs`](examples/quickstart.rs) runs the whole flow against your account:
+[`examples/quickstart.rs`](examples/quickstart.rs) runs the whole flow against your account. It opens a real alert before it accepts and resolves it, so use an alert source whose escalation policy notifies no one:
 
 ```sh
 ILERT_API_TOKEN=... ILERT_INTEGRATION_KEY=... cargo run --example quickstart
@@ -100,7 +100,7 @@ Authenticate with an API key (`client.auth_via_token(key)`, sent as `Authorizati
 
 Requests are built with `client.create()` (POST), `client.get()`, `client.update()` (PUT), `client.delete()` and `client.head()`, then sent with `.execute().await`. Bring the trait for the resource into scope, e.g. `EventApiResource` for `.event(...)`.
 
-`execute()` returns `Ok(BaseRequestResult)` for HTTP responses of every status, including 4xx and 5xx: check `result.status`. The raw body is in `result.body_raw`; for `application/json` responses the parsed body is in `result.body_json`. An `Err(ILertError)` means the request could not be built, no complete response arrived (for example a connection error or a timeout, after which the server may still have processed the request), or a JSON response could not be parsed.
+`execute()` returns `Ok(BaseRequestResult)` for HTTP responses of every status, including 4xx and 5xx: check `result.status`. The raw body is in `result.body_raw`; for responses whose `Content-Type` is exactly `application/json`, the parsed body is in `result.body_json`. If the body could not be read completely, both are `None`. An `Err(ILertError)` means the request could not be built, no response arrived (for example a connection error, or a timeout before the response headers, after which the server may still have processed the request), or a JSON response could not be parsed.
 
 ### Events
 
@@ -189,7 +189,7 @@ client.get().heartbeat("your-heartbeat-alert-source-key").execute().await?;
 
 Releases follow [semantic versioning](https://semver.org) and are published to [crates.io](https://crates.io/crates/ilert) from a `vX.Y.Z` tag by the release workflow in this repository, after the tests pass. They are listed under [GitHub releases](https://github.com/iLert/ilert-rust/releases) and in [CHANGELOG.md](CHANGELOG.md).
 
-The minimum supported Rust version is 1.88 (`rust-version` in `Cargo.toml`); CI tests it alongside the latest stable release.
+CI tests Rust 1.88, the oldest version the current dependencies build with, and the latest stable release. The crate does not declare a `rust-version`: older Rust versions can work with older versions of the dependencies, but are not tested.
 
 Versions 4 and later are asynchronous. If you need a blocking client, pin `ilert = "3"`; it no longer receives updates.
 
