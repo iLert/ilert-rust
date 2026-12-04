@@ -634,3 +634,50 @@ async fn api_key_with_line_break_is_an_error() {
 
     assert!(result.is_err());
 }
+
+/// A local URL nothing listens on, so requests fail before a response arrives.
+fn closed_port_url() -> String {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    format!("http://127.0.0.1:{port}")
+}
+
+#[tokio::test]
+async fn send_errors_do_not_contain_the_integration_key() {
+    let url = closed_port_url();
+    let client = ILert::new_with_opts(Some(&url), Some(&url), Some(5), None).unwrap();
+
+    let err = client
+        .head()
+        .ping("il1hbt-secret-key")
+        .execute()
+        .await
+        .unwrap_err();
+    assert!(
+        !err.message.contains("il1hbt-secret-key"),
+        "{}",
+        err.message
+    );
+    assert!(
+        err.message
+            .ends_with(&format!(" for url ({url}/api/pings/<redacted>)")),
+        "{}",
+        err.message
+    );
+
+    let mut post = client.create();
+    post.builder.options.path = Some("/v1/events/mqtt/il1api-secret-key".to_string());
+    post.event(
+        "il1api-secret-key",
+        ILertEventType::ALERT,
+        Some("test".to_string()),
+        None,
+    );
+    let err = post.execute().await.unwrap_err();
+    assert!(
+        !err.message.contains("il1api-secret-key"),
+        "{}",
+        err.message
+    );
+}

@@ -48,8 +48,9 @@
 //!
 //! [`execute`](ilert_builders::BaseRequestExecutor::execute) returns `Ok` for HTTP responses of
 //! every status, including 4xx and 5xx: check [`status`](ilert_builders::BaseRequestResult::status).
-//! It returns `Err` if the request could not be built or sent, if no complete response arrived,
-//! or if a JSON response could not be parsed.
+//! It returns `Err` if the request could not be built or sent, if no response arrived, or if a
+//! JSON response could not be parsed. If the body could not be read completely, `body_raw` and
+//! `body_json` are `None`.
 //!
 //! See the [README](https://github.com/iLert/ilert-rust#readme) for more examples and the
 //! [ilert API reference](https://docs.ilert.com/developer-docs/rest-api/api-reference) for
@@ -129,6 +130,32 @@ mod tests {
         assert_eq!(
             client.build_hbt_url("/pings/key1"),
             "https://beat.ilert.com/api/pings/key1"
+        );
+    }
+
+    #[test]
+    fn redact_key_replaces_keys_in_paths() {
+        use crate::ilert::redact_key;
+
+        assert_eq!(
+            redact_key("https://beat.ilert.com/api/pings/il1hbt123"),
+            "https://beat.ilert.com/api/pings/<redacted>"
+        );
+        assert_eq!(
+            redact_key("https://api.ilert.com/api/heartbeats/il1hbt123"),
+            "https://api.ilert.com/api/heartbeats/<redacted>"
+        );
+        assert_eq!(
+            redact_key("https://api.ilert.com/api/v1/events/mqtt/il1api123"),
+            "https://api.ilert.com/api/v1/events/<redacted>"
+        );
+        assert_eq!(
+            redact_key("https://api.ilert.com/api/events"),
+            "https://api.ilert.com/api/events"
+        );
+        assert_eq!(
+            redact_key("https://api.ilert.com/api/alerts/42"),
+            "https://api.ilert.com/api/alerts/42"
         );
     }
 

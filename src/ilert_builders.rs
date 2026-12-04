@@ -263,7 +263,8 @@ pub struct BaseRequestResult {
     pub status: StatusCode,
     /// Response headers.
     pub headers: HeaderMap,
-    /// Response body as text.
+    /// Response body as text; `None` for `HEAD` requests and if the body could not be read
+    /// completely.
     pub body_raw: Option<String>,
     /// Response body parsed as JSON, for responses whose `Content-Type` header is exactly
     /// `application/json`; `None` otherwise.
@@ -294,10 +295,12 @@ pub trait BaseRequestExecutor: Send + Sync {
     /// Sends the request.
     ///
     /// Returns `Ok` for HTTP responses of every status, including 4xx and 5xx. Returns `Err` if
-    /// the request could not be built, if no complete response arrived (for example a connection
-    /// error or a timeout; the server may have processed the request anyway), or if a response
-    /// with the content type `application/json` does not contain valid JSON, which includes an
-    /// empty body.
+    /// the request could not be built, if no response arrived (for example a connection error, or
+    /// a timeout before the response headers; the server may have processed the request anyway),
+    /// or if a response with the content type `application/json` does not contain valid JSON,
+    /// which includes an empty body. If the body could not be read completely, for example
+    /// because the connection closed early, the result is `Ok` with `body_raw` and `body_json`
+    /// set to `None`.
     async fn execute(&self) -> ILertResult<BaseRequestResult>;
 }
 
@@ -586,7 +589,7 @@ impl BaseRequestExecutor for HeadRequestBuilder<'_> {
         let mut response = match response_result {
             Ok(value) => value,
             Err(err) => {
-                return Err(ILertError::new(err.to_string().as_str()));
+                return Err(ILertError::from_request(err));
             }
         };
 
@@ -681,7 +684,7 @@ impl BaseRequestExecutor for GetRequestBuilder<'_> {
         let mut response = match response_result {
             Ok(value) => value,
             Err(err) => {
-                return Err(ILertError::new(err.to_string().as_str()));
+                return Err(ILertError::from_request(err));
             }
         };
 
@@ -848,7 +851,7 @@ impl BaseRequestExecutor for PostRequestBuilder<'_> {
         let mut response = match response_result.send().await {
             Ok(value) => value,
             Err(err) => {
-                return Err(ILertError::new(err.to_string().as_str()));
+                return Err(ILertError::from_request(err));
             }
         };
 
@@ -1043,7 +1046,7 @@ impl BaseRequestExecutor for PutRequestBuilder<'_> {
         let mut response = match response_result.send().await {
             Ok(value) => value,
             Err(err) => {
-                return Err(ILertError::new(err.to_string().as_str()));
+                return Err(ILertError::from_request(err));
             }
         };
 
@@ -1171,7 +1174,7 @@ impl BaseRequestExecutor for DeleteRequestBuilder<'_> {
         let mut response = match response_result {
             Ok(value) => value,
             Err(err) => {
-                return Err(ILertError::new(err.to_string().as_str()));
+                return Err(ILertError::from_request(err));
             }
         };
 

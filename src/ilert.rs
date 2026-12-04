@@ -15,9 +15,10 @@ use reqwest::header::{HeaderMap, HeaderValue};
 use std::error::Error;
 use std::fmt;
 
-/// The URL without the integration key that heartbeat paths end with, for log lines.
-fn redact_key(url: &str) -> String {
-    for marker in ["/heartbeats/", "/pings/"] {
+/// The URL without the integration key that heartbeat paths and custom event paths
+/// (`/v1/events/<type>/<key>`) end with, for log lines and error messages.
+pub(crate) fn redact_key(url: &str) -> String {
+    for marker in ["/heartbeats/", "/pings/", "/events/"] {
         if let Some(index) = url.find(marker) {
             return format!("{}{}<redacted>", &url[..index], marker);
         }
