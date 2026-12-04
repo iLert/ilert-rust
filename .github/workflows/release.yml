@@ -13,9 +13,15 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash # with -o pipefail, so a failing command in a pipeline fails the step
+
 jobs:
   check:
     name: Check the tag
+    # Deleting a tag also sends a push event; nothing is released for it.
+    if: ${{ !github.event.deleted }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -101,6 +107,10 @@ jobs:
           REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
+          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+            echo "Release $TAG exists already, leaving it unchanged."
+            exit 0
+          fi
           # "Latest" stays on the highest release, so a fix for an older line does not take it.
           newest="$(gh api --paginate "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")' \
             | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
