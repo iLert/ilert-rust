@@ -65,11 +65,11 @@ A maintainer reviews every pull request and merges it only after CI has passed.
 
 ## Releases
 
-Maintainers set the new version in `Cargo.toml`, run `cargo update --workspace` so that `Cargo.lock` records it too (CI builds with `--locked`), add the dated `CHANGELOG.md` entry, merge to `master` and push the tag `v<version>`, for example `v5.2.1`, on the merged commit. Earlier releases were tagged without the `v`, where they were tagged at all.
+Maintainers set the new version in `Cargo.toml`, run `cargo update --workspace` so that `Cargo.lock` records it too (CI builds with `--locked`), add the dated `CHANGELOG.md` entry, merge to `master` and push the tag `v<version>`, for example `v5.2.1`, on the merged commit, one tag per push (GitHub starts no workflow for tags when more than three are pushed at once). Earlier releases were tagged without the `v`, where they were tagged at all.
 
-The release workflow checks that the tag matches `Cargo.toml` and is on `master`, runs CI, publishes the crate to crates.io with [trusted publishing](https://crates.io/docs/trusted-publishing) and creates the GitHub release. GitHub's latest release moves only to the highest release.
+The release workflow checks that the tag matches `Cargo.toml` and is on `master`, runs CI, publishes the crate to crates.io with [trusted publishing](https://crates.io/docs/trusted-publishing) and creates the GitHub release. It marks the release as GitHub's latest release only if its tag is the highest `vX.Y.Z` tag in the repository. A tag counts whether or not its release succeeded: delete the tag of a release that failed and will not be retried, or lower releases after it are not marked as latest. To stop a release, cancel its run before you delete the tag: a run whose tag was deleted still publishes.
 
-If the crate was published but creating the GitHub release failed, use **Re-run failed jobs**, which runs only the GitHub release job again. A re-run of the publish job fails, because crates.io does not accept a version twice.
+If the crate was published but creating the GitHub release failed, use **Re-run failed jobs**, which runs only the GitHub release job again. A re-run of the publish job fails, because crates.io does not accept a version twice. GitHub allows re-runs for 30 days after the run; after that, create the GitHub release with `gh release create v<version> --verify-tag --generate-notes --title v<version>`, adding `--latest=false` unless it is the highest release.
 
 ## License
 
