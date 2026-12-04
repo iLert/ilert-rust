@@ -98,6 +98,13 @@ jobs:
     needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # One release at a time, each deciding on latest right before its GitHub release is created,
+    # also when the job is re-run later. queue: max lets every waiting release run in turn;
+    # without it, GitHub cancels a waiting one when the next arrives. actionlint 1.7.12 does not
+    # know the key yet.
+    concurrency:
+      group: release-github
+      queue: max
     permissions:
       contents: write # create the GitHub release
     steps:
@@ -113,7 +120,7 @@ jobs:
           fi
           # "Latest" stays on the highest release, so a fix for an older line does not take it.
           newest="$(gh api --paginate "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")' \
-            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+            | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1)"
           latest=false
           if [ "$newest" = "$TAG" ]; then
             latest=true
