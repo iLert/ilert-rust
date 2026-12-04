@@ -1,25 +1,25 @@
 [package]
 name = "ilert"
-version = "5.2.0"
-authors = ["Christian Froehlingsdorf <chris@ilert.com>"]
+version = "5.2.1"
+authors = ["ilert maintainers <support@ilert.com>"]
 edition = "2021"
-description = "The official ilert api bindings."
-keywords = ["ilert", "client", "alerting", "incident-coms", "oncall"]
+description = "The official Rust client for the ilert REST API: events, alerts, incidents, heartbeats and more."
+keywords = ["ilert", "alerting", "incident-management", "on-call", "api-client"]
 readme = "README.md"
-license = "MIT"
+license = "MIT OR Apache-2.0"
 homepage = "https://ilert.com"
 documentation = "https://docs.rs/ilert"
 repository = "https://github.com/iLert/ilert-rust"
-categories = ["api-bindings"]
+categories = ["api-bindings", "web-programming::http-client"]
+exclude = [".github/"]
 
 [dependencies]
 reqwest = { version = "0.13", features = ["json", "query"] }
-base64 = "0.22"
+base64 = "0.23"
 serde = "1.0"
 serde_json = "1.0"
 serde_derive = "1.0"
 log = "0.4"
-env_logger = "0.11"
 async-trait = "0.1"
 
 [dev-dependencies]
