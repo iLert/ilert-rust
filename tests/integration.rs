@@ -594,8 +594,6 @@ async fn execute_without_path_returns_error() {
     assert!(result.is_err());
 }
 
-// --- Credentials and header values ---
-
 #[test]
 fn debug_output_does_not_contain_credentials() {
     let mut client = ILert::new().unwrap();

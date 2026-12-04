@@ -31,25 +31,20 @@ pub enum ILertEventType {
 
 /// The priority of the alert an event creates.
 pub enum ILertPriority {
-    /// High priority.
     HIGH,
-    /// Low priority.
     LOW,
 }
 
 /// An image attached to an event.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct EventImage {
-    /// URL of the image.
     pub src: String,
     /// Link opened when the image is clicked.
     pub href: Option<String>,
-    /// Alternative text of the image.
     pub alt: Option<String>,
 }
 
 impl EventImage {
-    /// An image with this URL.
     pub fn new(src: &str) -> EventImage {
         EventImage {
             src: src.to_string(),
@@ -62,14 +57,11 @@ impl EventImage {
 /// A link attached to an event.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct EventLink {
-    /// URL of the link.
     pub href: String,
-    /// Text shown for the link.
     pub text: Option<String>,
 }
 
 impl EventLink {
-    /// A link to this URL.
     pub fn new(src: &str) -> EventLink {
         EventLink {
             href: src.to_string(),
@@ -83,12 +75,10 @@ impl EventLink {
 pub struct EventComment {
     /// Name shown as the author of the comment.
     pub creator: String,
-    /// Text of the comment.
     pub content: String,
 }
 
 impl EventComment {
-    /// A comment by `creator` with this text.
     pub fn new(creator: &str, content: &str) -> EventComment {
         EventComment {
             creator: creator.to_string(),
@@ -100,16 +90,13 @@ impl EventComment {
 /// An ilert service affected by an event, referenced by ID or alias.
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct EventServiceRef {
-    /// ID of the service.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<i64>,
-    /// Alias of the service.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub alias: Option<String>,
 }
 
 impl EventServiceRef {
-    /// A reference by service alias.
     pub fn new(alias: &str) -> EventServiceRef {
         EventServiceRef {
             id: None,
@@ -117,7 +104,6 @@ impl EventServiceRef {
         }
     }
 
-    /// A reference by service ID.
     pub fn new_with_id(id: i64) -> EventServiceRef {
         EventServiceRef {
             id: Some(id),
@@ -180,9 +166,7 @@ pub struct BaseRequestOptions {
     /// Ignored: `execute()` always builds the URL from the API host (the heartbeat host with
     /// `use_hbt_host`) and `path`.
     pub url: Option<String>,
-    /// Request headers.
     pub headers: HeaderMap,
-    /// Request body (JSON).
     pub body: Option<String>,
     /// Send the request to the heartbeat host instead of the API host.
     pub use_hbt_host: bool,
@@ -195,7 +179,6 @@ impl Default for BaseRequestOptions {
 }
 
 impl BaseRequestOptions {
-    /// Empty options.
     pub fn new() -> BaseRequestOptions {
         BaseRequestOptions {
             path: None,
@@ -211,7 +194,6 @@ impl BaseRequestOptions {
 #[derive(Debug, Clone)]
 pub struct BaseRequestBuilder<'a> {
     _ilert: &'a ILert,
-    /// Path, headers and body of the request.
     pub options: BaseRequestOptions,
     /// `start-index` query parameter, set by `skip`.
     pub start_index: Option<i64>,
@@ -258,11 +240,8 @@ impl<'a> BaseRequestBuilder<'a> {
 /// [`status`](Self::status).
 #[derive(Debug)]
 pub struct BaseRequestResult {
-    /// The URL that was requested.
     pub url: String,
-    /// HTTP status code.
     pub status: StatusCode,
-    /// Response headers.
     pub headers: HeaderMap,
     /// Response body as text; `None` for `HEAD` requests and if the body could not be read
     /// completely.
@@ -296,12 +275,9 @@ pub trait BaseRequestExecutor: Send + Sync {
     /// Sends the request.
     ///
     /// Returns `Ok` for HTTP responses of every status, including 4xx and 5xx. Returns `Err` if
-    /// the request could not be built, if no response arrived (for example a connection error, or
-    /// a timeout before the response headers; the server may have processed the request anyway),
-    /// or if a response with the content type `application/json` does not contain valid JSON,
-    /// which includes an empty body. If the body could not be read completely, for example
-    /// because the connection closed early, the result is `Ok` with `body_raw` and `body_json`
-    /// set to `None`.
+    /// the request could not be built, if no response arrived (the server may have processed the
+    /// request anyway), or if an `application/json` response is not valid JSON, which includes an
+    /// empty body. If the body could not be read completely, `body_raw` and `body_json` are `None`.
     async fn execute(&self) -> ILertResult<BaseRequestResult>;
 }
 
@@ -560,7 +536,6 @@ pub struct HeadRequestBuilder<'a> {
 }
 
 impl<'a> HeadRequestBuilder<'a> {
-    /// A new builder; usually created with [`ILert::head`](crate::ilert::ILert::head).
     pub fn new(_ilert: &'a ILert) -> HeadRequestBuilder<'a> {
         HeadRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),
@@ -624,7 +599,6 @@ pub struct GetRequestBuilder<'a> {
 }
 
 impl<'a> GetRequestBuilder<'a> {
-    /// A new builder; usually created with [`ILert::get`](crate::ilert::ILert::get).
     pub fn new(_ilert: &'a ILert) -> GetRequestBuilder<'a> {
         GetRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),
@@ -814,12 +788,10 @@ impl ServiceGetApiResource for GetRequestBuilder<'_> {
 /// Builds a `POST` request. Created by [`ILert::create`](crate::ilert::ILert::create).
 #[derive(Debug, Clone)]
 pub struct PostRequestBuilder<'a> {
-    /// The shared request state.
     pub builder: BaseRequestBuilder<'a>,
 }
 
 impl<'a> PostRequestBuilder<'a> {
-    /// A new builder; usually created with [`ILert::create`](crate::ilert::ILert::create).
     /// `body` is ignored: the resource methods set the body.
     pub fn new(_ilert: &'a ILert, body: &str) -> PostRequestBuilder<'a> {
         PostRequestBuilder {
@@ -1015,7 +987,6 @@ pub struct PutRequestBuilder<'a> {
 }
 
 impl<'a> PutRequestBuilder<'a> {
-    /// A new builder; usually created with [`ILert::update`](crate::ilert::ILert::update).
     /// `body` is ignored: the resource methods set the body.
     pub fn new(_ilert: &'a ILert, body: &str) -> PutRequestBuilder<'a> {
         PutRequestBuilder {
@@ -1147,7 +1118,6 @@ pub struct DeleteRequestBuilder<'a> {
 }
 
 impl<'a> DeleteRequestBuilder<'a> {
-    /// A new builder; usually created with [`ILert::delete`](crate::ilert::ILert::delete).
     pub fn new(_ilert: &'a ILert) -> DeleteRequestBuilder<'a> {
         DeleteRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),

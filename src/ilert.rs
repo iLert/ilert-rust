@@ -15,8 +15,7 @@ use reqwest::header::{HeaderMap, HeaderValue};
 use std::error::Error;
 use std::fmt;
 
-/// The URL without the integration key that heartbeat paths and custom event paths
-/// (`/v1/events/<type>/<key>`) end with, for log lines and error messages.
+/// Cuts the URL after the path segment that the integration key follows.
 pub(crate) fn redact_key(url: &str) -> String {
     for marker in ["/heartbeats/", "/pings/", "/events/"] {
         if let Some(index) = url.find(marker) {
@@ -46,7 +45,6 @@ pub struct ILert {
     pub auth_user: Option<String>,
     /// The password set by [`auth_via_user`](ILert::auth_via_user).
     pub auth_psw: Option<String>,
-    /// The underlying HTTP client.
     pub http_client: reqwest::Client,
 }
 

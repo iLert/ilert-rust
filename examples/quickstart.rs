@@ -40,7 +40,6 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let api_host = env::var("ILERT_API_HOST").ok();
     let beat_host = env::var("ILERT_BEAT_HOST").ok();
 
-    // Defaults: https://api.ilert.com, https://beat.ilert.com, 25 s timeout.
     let mut client = ILert::new_with_opts(
         api_host.as_deref(),
         beat_host.as_deref(),
@@ -63,8 +62,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .await?;
     check("alert event", &result, 202)?;
 
-    // A second ALERT event with the same alert key, with details, an image, a link and custom
-    // fields. ilert adds it to the event log of the open alert.
+    // Same alert key, so ilert adds this event to the event log of the open alert.
     let result = client
         .create()
         .event_with_details(
@@ -86,8 +84,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .await?;
     check("detailed event", &result, 202)?;
 
-    // Events are processed asynchronously: wait for the alert to appear among the first 100
-    // pending alerts.
+    // Events are processed asynchronously: wait for the alert to appear among the pending alerts.
     let mut alert_id = None;
     for _ in 0..20 {
         let alerts = client
@@ -112,15 +109,13 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let alert_id = alert_id.ok_or("the alert did not appear")?;
     println!("alert id: {}", alert_id);
 
-    // Accept and resolve the alert through the REST API.
     let result = client.update().accept_alert(alert_id).execute().await?;
     check("accept", &result, 200)?;
     let result = client.update().resolve_alert(alert_id).execute().await?;
     check("resolve", &result, 200)?;
 
-    // A RESOLVE event with the same alert key, as a monitoring tool sends when the problem is
-    // gone. It goes to the open alert with that key; this one is resolved already, so nothing
-    // changes.
+    // As a monitoring tool sends when the problem is gone. The alert is resolved already, so
+    // nothing changes.
     let result = client
         .create()
         .event(
@@ -133,11 +128,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .await?;
     check("resolve event", &result, 202)?;
 
-    // List users, with paging.
     let users = client.get().skip(0).limit(10).users().execute().await?;
     check("users", &users, 200)?;
 
-    // Ping a heartbeat monitor.
     if let Ok(heartbeat_key) = env::var("ILERT_HEARTBEAT_KEY") {
         let result = client.head().ping(&heartbeat_key).execute().await?;
         check("heartbeat ping", &result, 202)?;
