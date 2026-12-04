@@ -1,7 +1,8 @@
 //! The official Rust client for the [ilert](https://www.ilert.com) REST API.
 //!
 //! The client is asynchronous: build a request from an [`ILert`](ilert::ILert) client and send
-//! it with `.execute().await` inside an async runtime such as [tokio](https://tokio.rs).
+//! it with `.execute().await` inside a [Tokio](https://tokio.rs) 1.x runtime, which reqwest
+//! requires.
 //!
 //! # Example
 //!
@@ -11,7 +12,7 @@
 //!
 //! # async fn run() -> Result<(), Box<dyn std::error::Error>> {
 //! let mut client = ILert::new()?;
-//! client.auth_via_token("your-api-key")?;
+//! client.auth_via_token("your-api-key")?; // the key without "Bearer "
 //!
 //! // Open an alert on an API alert source.
 //! let result = client

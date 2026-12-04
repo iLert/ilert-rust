@@ -1,4 +1,4 @@
-//! Request builders and one trait per API resource.
+//! Request builders, and one trait per API resource and HTTP method.
 
 use base64;
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
@@ -177,7 +177,7 @@ impl ILertPriority {
 pub struct BaseRequestOptions {
     /// Path below `/api`, for example `/alerts`.
     pub path: Option<String>,
-    /// Full URL, built from the host and the path.
+    /// Not set by the builders: `execute()` builds the URL from the host and `path`.
     pub url: Option<String>,
     /// Request headers.
     pub headers: HeaderMap,
@@ -366,8 +366,8 @@ pub trait PingApiResource {
 /// Sends events to an alert source. Available on [`ILert::create`](crate::ilert::ILert::create).
 ///
 /// `api_key` is the integration key of the alert source. Events are processed asynchronously:
-/// the API answers `202 Accepted` before the alert exists. Events with the same alert key belong
-/// to the same alert.
+/// the API answers `202 Accepted` before the alert exists. An event with the alert key of an open
+/// alert goes to that alert; otherwise an `ALERT` event opens a new one.
 pub trait EventApiResource {
     /// `POST /api/events`: an event with a summary and an alert key.
     fn event(
@@ -379,8 +379,8 @@ pub trait EventApiResource {
     ) -> Box<&dyn BaseRequestExecutor>;
 
     /// `POST /api/events`: an event with all optional fields (details, priority, images, links,
-    /// custom details, routing key, severity, labels and services). Pass `None` for fields you
-    /// do not need.
+    /// custom details, routing key, severity from 1 to 5, labels and services). Pass `None` for
+    /// fields you do not need.
     // Part of the published API; changing the parameters would be a breaking change.
     #[allow(clippy::too_many_arguments)]
     fn event_with_details(
@@ -449,8 +449,8 @@ pub trait EscalationPolicyGetApiResource {
 
 /// Changes escalation policies. Available on [`ILert::update`](crate::ilert::ILert::update).
 pub trait EscalationPolicyPutApiResource {
-    /// `PUT /api/escalation-policies/{id}/levels/{level}`: replaces one escalation level with
-    /// `entity` (JSON as described in the ilert API reference).
+    /// `PUT /api/escalation-policies/{id}/levels/{level}`: replaces one escalation level, counted
+    /// from 0, with `entity` (JSON as described in the ilert API reference).
     fn escalation_policy_level_raw(
         &mut self,
         id: i64,
@@ -473,8 +473,8 @@ pub trait AlertGetApiResource {
 /// Changes alerts. Available on [`ILert::update`](crate::ilert::ILert::update).
 pub trait AlertPutApiResource {
     // alert_raw() leaving alert() open for a typed implementation
-    /// `PUT /api/alerts/{id}`: updates the alert with `entity` (JSON as described in the ilert
-    /// API reference).
+    /// `PUT /api/alerts/{id}`: updates the alert with `entity` (JSON). This endpoint is not part
+    /// of the [ilert API reference](https://docs.ilert.com/developer-docs/rest-api/api-reference).
     fn alert_raw(&mut self, id: i64, entity: &serde_json::Value) -> Box<&dyn BaseRequestExecutor>;
     /// `PUT /api/alerts/{id}/accept`.
     fn accept_alert(&mut self, id: i64) -> Box<&dyn BaseRequestExecutor>;
@@ -819,6 +819,7 @@ pub struct PostRequestBuilder<'a> {
 
 impl<'a> PostRequestBuilder<'a> {
     /// A new builder; usually created with [`ILert::create`](crate::ilert::ILert::create).
+    /// `body` is ignored: the resource methods set the body.
     pub fn new(_ilert: &'a ILert, body: &str) -> PostRequestBuilder<'a> {
         PostRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),
@@ -1014,6 +1015,7 @@ pub struct PutRequestBuilder<'a> {
 
 impl<'a> PutRequestBuilder<'a> {
     /// A new builder; usually created with [`ILert::update`](crate::ilert::ILert::update).
+    /// `body` is ignored: the resource methods set the body.
     pub fn new(_ilert: &'a ILert, body: &str) -> PutRequestBuilder<'a> {
         PutRequestBuilder {
             builder: BaseRequestBuilder::new(_ilert),

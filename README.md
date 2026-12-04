@@ -30,12 +30,12 @@
 
 ---
 
-ilert-rust sends events to ilert alert sources, pings heartbeats, reads alerts, incidents, services, users, schedules and escalation policies, and changes alerts, incidents, services and escalation policies. The client is asynchronous (built on [reqwest](https://crates.io/crates/reqwest)), so calls run inside an async runtime such as [tokio](https://tokio.rs).
+ilert-rust sends events to ilert alert sources, pings heartbeats, reads alerts, incidents, services, users, schedules and escalation policies, and changes alerts, incidents, services and escalation policies. The client is asynchronous and built on [reqwest](https://crates.io/crates/reqwest), so calls run inside a [Tokio](https://tokio.rs) 1.x runtime; under another async runtime, `execute()` panics.
 
 ## Requirements
 
 - Rust 1.88 or later (see [Versioning](#versioning)).
-- An async runtime, for example tokio.
+- A Tokio 1.x runtime, which reqwest requires.
 - An ilert API key for the REST API calls. Sending events and pinging heartbeats only needs the integration key of the alert source or heartbeat monitor.
 
 ## Install
@@ -57,7 +57,7 @@ use ilert::ilert_builders::{AlertGetApiResource, EventApiResource, ILertEventTyp
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut client = ILert::new()?;
-    client.auth_via_token("your-api-key")?;
+    client.auth_via_token("your-api-key")?; // the key without "Bearer "
 
     // Open an alert on an API alert source.
     let result = client
@@ -66,7 +66,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "your-integration-key",
             ILertEventType::ALERT,
             Some("Host srv/mail01 is CRITICAL".to_string()),
-            Some("srv/mail01".to_string()), // alert key: events with the same key belong to one alert
+            Some("srv/mail01".to_string()), // alert key: later events with it go to this open alert
         )
         .execute()
         .await?;
@@ -86,7 +86,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-[`examples/quickstart.rs`](examples/quickstart.rs) runs a longer flow against your account: it also looks up the alert, accepts and resolves it by its ID, lists users and pings a heartbeat monitor. It opens a real alert as well:
+[`examples/quickstart.rs`](examples/quickstart.rs) runs a longer flow against your account: it also looks up the alert, accepts and resolves it by its ID, lists users and, if `ILERT_HEARTBEAT_KEY` is set, pings that heartbeat monitor. It opens a real alert as well:
 
 ```sh
 ILERT_API_TOKEN=... ILERT_INTEGRATION_KEY=... cargo run --example quickstart
@@ -103,7 +103,7 @@ ILERT_API_TOKEN=... ILERT_INTEGRATION_KEY=... cargo run --example quickstart
 | `timeout_sec` | `25` | Request timeout in seconds. |
 | `caller_agent` | none | Prepended to the `User-Agent` header, e.g. `my-tool/1.0 ilert-rust/5.2.1`. |
 
-Authenticate with an API key (`client.auth_via_token(key)`, sent as `Authorization: Bearer <key>`). `auth_via_user(user, password)` sends legacy Basic authentication.
+Authenticate with an API key: `client.auth_via_token(key)` sends `Authorization: Bearer <key>`, so pass the key without the `Bearer ` prefix that the value copied from ilert starts with. With the prefix, ilert answers 403. A key with characters that are not allowed in an HTTP header makes `execute()` return an error. `auth_via_user(user, password)` sends legacy Basic authentication.
 
 ## Usage
 
@@ -196,7 +196,7 @@ client.get().heartbeat("your-heartbeat-alert-source-key").execute().await?;
 
 ## Versioning
 
-Releases follow [semantic versioning](https://semver.org) and are published to [crates.io](https://crates.io/crates/ilert) from a `vX.Y.Z` tag by the release workflow in this repository, after the tests pass. They are listed under [GitHub releases](https://github.com/iLert/ilert-rust/releases) and in [CHANGELOG.md](CHANGELOG.md).
+Releases follow [semantic versioning](https://semver.org) and are published to [crates.io](https://crates.io/crates/ilert) from a `vX.Y.Z` tag by the release workflow in this repository, after the tests pass. From 5.2.1 on, every release is listed under [GitHub releases](https://github.com/iLert/ilert-rust/releases) and in [CHANGELOG.md](CHANGELOG.md); some earlier ones are missing from both.
 
 CI tests Rust 1.88, the oldest version the current dependencies build with, and the latest stable release. The crate does not declare a `rust-version`: older Rust versions can work with older versions of the dependencies, but are not tested.
 

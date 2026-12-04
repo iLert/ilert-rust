@@ -7,9 +7,9 @@
 * the license in the package metadata is now `MIT OR Apache-2.0` instead of `MIT`, as the README and the license files already said; `LICENSE-APACHE` now contains the full license text
 * code formatted with rustfmt; clippy findings fixed without API changes
 * the `Debug` output of `ILert` no longer contains the API key or the password, and the `Authorization` header is marked as sensitive
-* error messages and debug log lines no longer contain the integration key of heartbeat URLs and custom event paths (`/v1/events/<type>/<key>`); it is replaced by `<redacted>`. The `Debug` output of request builders and results still shows the request body and URL, which can contain an integration key
+* error messages and debug log lines no longer contain the integration key of heartbeat URLs and custom event paths (`/v1/events/<type>/<key>`): everything after `/heartbeats/`, `/pings/` or `/events/` is replaced by `<redacted>`. The `Debug` output of request builders (path and body) and of results (URL) can still contain an integration key
 * documented that `execute()` returns `Ok` with `body_raw` and `body_json` set to `None` when the response body could not be read completely
-* an API key or `caller_agent` with characters that are not allowed in an HTTP header, such as line breaks, now returns an error instead of panicking
+* an API key or `caller_agent` with characters that are not allowed in an HTTP header, such as line breaks, now makes `execute()` (API key) or `new_with_opts` (`caller_agent`) return an error instead of panicking
 * documented every public item, including that the ilert events API currently rejects `COMMENT` events
 * added `examples/quickstart.rs`; the README examples are updated to the current API
 * releases are published from GitHub Actions with crates.io trusted publishing; release tags now have the form `v5.2.1`

@@ -8,7 +8,8 @@ use crate::ilert::redact_key;
 /// The result type of this crate.
 pub type ILertResult<T> = Result<T, ILertError>;
 
-/// An error building or sending a request, or parsing a JSON response.
+/// An error creating the client (for example with an invalid `caller_agent`), building or
+/// sending a request, or parsing a JSON response. `from_str` methods return it for unknown values.
 #[derive(Debug)]
 pub struct ILertError {
     /// Description of the error.

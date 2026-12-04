@@ -131,6 +131,10 @@ impl ILert {
     }
 
     /// Authenticates with an ilert API key, sent as `Authorization: Bearer <api_token>`.
+    ///
+    /// Pass the key without the `Bearer ` prefix that the value copied from ilert starts with;
+    /// with the prefix, ilert answers 403. A key with characters that are not allowed in an
+    /// HTTP header makes `execute()` return `Err`.
     pub fn auth_via_token(&mut self, api_token: &str) -> ILertResult<&mut ILert> {
         self.api_token = Some(api_token.to_string());
         Ok(self)

@@ -1,12 +1,12 @@
-//! Opens an alert with an event, accepts and resolves it, lists users and
-//! pings a heartbeat monitor.
+//! Opens an alert with an event, accepts and resolves it, lists users and, if
+//! `ILERT_HEARTBEAT_KEY` is set, pings a heartbeat monitor.
 //!
 //! ```sh
 //! ILERT_API_TOKEN=... ILERT_INTEGRATION_KEY=... cargo run --example quickstart
 //! ```
 //!
 //! Environment:
-//! - `ILERT_API_TOKEN`: an ilert API key (for alerts and users)
+//! - `ILERT_API_TOKEN`: an ilert API key (for alerts and users), without the `Bearer ` prefix
 //! - `ILERT_INTEGRATION_KEY`: the integration key of an API alert source. The example opens a
 //!   real alert, so use an alert source whose escalation policy notifies no one.
 //! - `ILERT_HEARTBEAT_KEY` (optional): the integration key of a heartbeat monitor
