@@ -25,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # stable, and the minimum supported version from Cargo.toml (rust-version)
+        # stable, and 1.88, the oldest version the locked dependencies build with
         toolchain:
           - stable
           - "1.88"

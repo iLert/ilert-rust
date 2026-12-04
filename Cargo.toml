@@ -3,7 +3,6 @@ name = "ilert"
 version = "5.2.1"
 authors = ["ilert GmbH <support@ilert.com>"]
 edition = "2021"
-rust-version = "1.88"
 description = "The official Rust client for the ilert REST API: events, alerts, incidents, heartbeats and more."
 keywords = ["ilert", "alerting", "incident-management", "on-call", "api-client"]
 readme = "README.md"
