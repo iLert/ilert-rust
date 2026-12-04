@@ -48,7 +48,7 @@ ILERT_API_TOKEN=... ILERT_INTEGRATION_KEY=... cargo run --example quickstart
 | --- | --- |
 | `src/lib.rs` | Crate documentation and modules |
 | `src/ilert.rs` | The client: configuration, authentication, starting requests |
-| `src/ilert_builders.rs` | Request builders and one trait per API resource |
+| `src/ilert_builders.rs` | Request builders, and one trait per API resource and HTTP method |
 | `src/ilert_error.rs` | The error type |
 | `tests/integration.rs` | Integration tests against a mock server |
 | `examples/` | Runnable examples |
@@ -61,13 +61,15 @@ ILERT_API_TOKEN=... ILERT_INTEGRATION_KEY=... cargo run --example quickstart
 4. Write commit subjects in the imperative mood with a [Conventional Commits](https://www.conventionalcommits.org) type, for example `fix: handle empty response bodies`.
 5. Make sure the checks above pass, then open the pull request and fill in the template.
 
-A maintainer reviews every pull request. CI must pass before it is merged.
+A maintainer reviews every pull request and merges it only after CI has passed.
 
 ## Releases
 
-Maintainers set the new version in `Cargo.toml`, add the dated `CHANGELOG.md` entry, merge to `master` and push the tag `v<version>`, for example `v5.2.1`, on the merged commit. Releases up to 5.2.0 were tagged without the `v`.
+Maintainers set the new version in `Cargo.toml`, run `cargo update --workspace` so that `Cargo.lock` records it too (CI builds with `--locked`), add the dated `CHANGELOG.md` entry, merge to `master` and push the tag `v<version>`, for example `v5.2.1`, on the merged commit. Earlier releases were tagged without the `v`, where they were tagged at all.
 
-The release workflow checks that the tag matches `Cargo.toml` and is on `master`, runs CI, publishes the crate to crates.io with [trusted publishing](https://crates.io/docs/trusted-publishing) and creates the GitHub release.
+The release workflow checks that the tag matches `Cargo.toml` and is on `master`, runs CI, publishes the crate to crates.io with [trusted publishing](https://crates.io/docs/trusted-publishing) and creates the GitHub release. GitHub's latest release moves only to the highest release.
+
+If the crate was published but creating the GitHub release failed, use **Re-run failed jobs**, which runs only the GitHub release job again. A re-run of the publish job fails, because crates.io does not accept a version twice.
 
 ## License
 
