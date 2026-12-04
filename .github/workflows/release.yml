@@ -1,31 +1,30 @@
 name: Release
 
-# Pushing a version tag (e.g. v5.2.1) on a commit on master is the whole release: the tag is
-# checked, CI runs, then the crate is published to crates.io and the GitHub release is created.
 on:
-  push:
-    tags:
-      - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, as in Cargo.toml (for example 5.2.1)
+        required: true
+        type: string
 
 permissions: {}
 
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+  group: release
+  queue: max
 
 defaults:
   run:
-    shell: bash # with -o pipefail, so a failing command in a pipeline fails the step
+    shell: bash
 
 jobs:
   check:
-    name: Check the tag
-    # Deleting a tag also sends a push event; nothing is released for it.
-    if: ${{ !github.event.deleted }}
+    name: Check the version
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: read # read Cargo.toml and compare the tagged commit with the default branch
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,34 +35,42 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup default stable
 
-      - name: Check that the tag matches Cargo.toml and is on the default branch
+      - name: Check the branch, Cargo.toml and the tag
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          VERSION: ${{ inputs.version }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          version="$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[0].version')"
-          if [ "$TAG" != "v$version" ]; then
-            echo "::error::Tag $TAG does not match the version in Cargo.toml ($version)."
+          if [ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ]; then
+            echo "::error::Releases are made from $DEFAULT_BRANCH, not from $GITHUB_REF_NAME."
             exit 1
           fi
-          status="$(gh api "repos/$REPO/compare/$DEFAULT_BRANCH...$GITHUB_SHA" --jq .status)"
-          case "$status" in
-            identical|behind) ;;
-            *)
-              echo "::error::$TAG ($GITHUB_SHA) is not on $DEFAULT_BRANCH."
-              exit 1
-              ;;
-          esac
+          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::$VERSION is not a version (MAJOR.MINOR.PATCH, without a v)."
+            exit 1
+          fi
+          manifest="$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[0].version')"
+          if [ "$VERSION" != "$manifest" ]; then
+            echo "::error::Cargo.toml has version $manifest, not $VERSION."
+            exit 1
+          fi
+          if output="$(gh api "repos/$REPO/git/ref/tags/v$VERSION" 2>&1)"; then
+            echo "::error::Tag v$VERSION exists already."
+            exit 1
+          fi
+          if ! grep -q 'HTTP 404' <<< "$output"; then
+            echo "$output"
+            echo "::error::Could not check whether tag v$VERSION exists."
+            exit 1
+          fi
 
   ci:
     name: CI
     needs: check
-    # Resolved at the same commit as this workflow. "$/" is not accepted by actionlint 1.7.12.
     uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository]
     permissions:
-      contents: read # checkout
+      contents: read
 
   publish:
     name: Publish to crates.io
@@ -72,8 +79,8 @@ jobs:
     timeout-minutes: 15
     environment: release
     permissions:
-      contents: read # checkout
-      id-token: write # crates.io trusted publishing (OIDC), no long-lived token
+      contents: read
+      id-token: write # crates.io trusted publishing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,35 +101,28 @@ jobs:
         run: cargo publish --locked
 
   github-release:
-    name: Create GitHub release
+    name: Tag and create the GitHub release
     needs: publish
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # One release at a time, each deciding on latest right before its GitHub release is created,
-    # also when the job is re-run later. queue: max lets every waiting release run in turn;
-    # without it, GitHub cancels a waiting one when the next arrives. actionlint 1.7.12 does not
-    # know the key yet.
-    concurrency:
-      group: release-github
-      queue: max
     permissions:
-      contents: write # create the GitHub release
+      contents: write
     steps:
-      - name: Create release with generated notes
+      - name: Create the tag and the release
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ inputs.version }}
         run: |
-          if gh release view "$TAG" --repo "$REPO" > /dev/null 2>&1; then
+          if gh release view "$TAG" > /dev/null 2>&1; then
             echo "Release $TAG exists already, leaving it unchanged."
             exit 0
           fi
-          # "Latest" stays on the highest release, so a fix for an older line does not take it.
-          newest="$(gh api --paginate "repos/$REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")' \
+          # "Latest" stays on the highest version, so a fix for an older line does not take it.
+          newest="$( { gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")'; echo "$TAG"; } \
             | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1)"
           latest=false
           if [ "$newest" = "$TAG" ]; then
             latest=true
           fi
-          gh release create "$TAG" --repo "$REPO" --verify-tag --generate-notes --title "$TAG" --latest="$latest"
+          gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes --title "$TAG" --latest="$latest"
