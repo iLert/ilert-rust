@@ -1,8 +1,8 @@
 # ilert-rust CHANGELOG
 
-## Unreleased, Version 5.2.1
+## 2026-12-07, Version 5.2.1
 
-* removed the unused `env_logger` dependency, so it is no longer compiled into your project
+* removed the unused `env_logger` dependency, so it is no longer compiled into your project. ilert now enables the `std` feature of `log` itself, as `env_logger` did before
 * updated `base64` to 0.23 (internal use only)
 * the license in the package metadata is now `MIT OR Apache-2.0` instead of `MIT`, as the README and the license files already said; `LICENSE-APACHE` now contains the full license text
 * code formatted with rustfmt; clippy findings fixed without API changes
@@ -12,7 +12,7 @@
 * an API key or `caller_agent` with characters that are not allowed in an HTTP header, such as line breaks, now makes `execute()` (API key) or `new_with_opts` (`caller_agent`) return an error instead of panicking
 * documented every public item, including that the ilert events API currently rejects `COMMENT` events
 * added `examples/quickstart.rs`; the README examples are updated to the current API
-* releases are published from GitHub Actions with crates.io trusted publishing; release tags now have the form `v5.2.1`
+* releases are published from GitHub Actions with crates.io trusted publishing
 
 ## 2026-05-02, Version 5.2.0
 

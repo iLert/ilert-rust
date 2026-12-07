@@ -206,7 +206,7 @@ client.get().heartbeat("your-heartbeat-alert-source-key").execute().await?;
 
 ## Versioning
 
-Releases follow [semantic versioning](https://semver.org) and are published to [crates.io](https://crates.io/crates/ilert) from a `vX.Y.Z` tag by the release workflow in this repository, after the tests pass. From 5.2.1 on, every release is listed under [GitHub releases](https://github.com/iLert/ilert-rust/releases) and in [CHANGELOG.md](CHANGELOG.md); some earlier ones are missing from both.
+Releases follow [semantic versioning](https://semver.org) and are published to [crates.io](https://crates.io/crates/ilert) by the release workflow in this repository, after the tests pass. From 5.2.1 on, every release is listed under [GitHub releases](https://github.com/iLert/ilert-rust/releases) and in [CHANGELOG.md](CHANGELOG.md); some earlier ones are missing from both.
 
 CI tests Rust 1.88, the oldest version the current dependencies build with, and the latest stable release. The crate does not declare a `rust-version`: older Rust versions can work with older versions of the dependencies, but are not tested.
 
