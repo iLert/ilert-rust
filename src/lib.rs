@@ -1,8 +1,80 @@
-#![allow(dead_code,unused)]
+//! The official Rust client for the [ilert](https://www.ilert.com) REST API.
+//!
+//! The client is asynchronous: build a request from an [`ILert`](ilert::ILert) client and send
+//! it with `.execute().await` inside a [Tokio](https://tokio.rs) 1.x runtime, which reqwest
+//! requires.
+//!
+//! # Example
+//!
+//! ```no_run
+//! use ilert::ilert::ILert;
+//! use ilert::ilert_builders::{AlertGetApiResource, EventApiResource, ILertEventType};
+//!
+//! # async fn run() -> Result<(), Box<dyn std::error::Error>> {
+//! let mut client = ILert::new()?;
+//! client.auth_via_token("your-api-key")?; // the key without "Bearer "
+//!
+//! // Open an alert on an API alert source.
+//! let result = client
+//!     .create()
+//!     .event(
+//!         "your-integration-key",
+//!         ILertEventType::ALERT,
+//!         Some("Host srv/mail01 is CRITICAL".to_string()),
+//!         Some("srv/mail01".to_string()), // alert key
+//!     )
+//!     .execute()
+//!     .await?;
+//! assert_eq!(result.status, 202);
+//!
+//! // Resolve it with an event with the same alert key.
+//! client
+//!     .create()
+//!     .event("your-integration-key", ILertEventType::RESOLVE, None, Some("srv/mail01".to_string()))
+//!     .execute()
+//!     .await?;
+//!
+//! // List the pending alerts through the REST API, which needs the API key.
+//! let alerts = client.get().filter("states", "PENDING").alerts().execute().await?;
+//! println!("{:?}", alerts.body_json);
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! # Making requests
+//!
+//! Start a request with one of the client's methods, then pick the resource from a trait in
+//! [`ilert_builders`]. Bring the traits you use into scope.
+//!
+//! | Start with | HTTP method | Resource traits |
+//! | --- | --- | --- |
+//! | [`get()`](ilert::ILert::get) | `GET` | [`AlertGetApiResource`](ilert_builders::AlertGetApiResource), [`IncidentGetApiResource`](ilert_builders::IncidentGetApiResource), [`ServiceGetApiResource`](ilert_builders::ServiceGetApiResource), [`UserGetApiResource`](ilert_builders::UserGetApiResource), [`ScheduleGetApiResource`](ilert_builders::ScheduleGetApiResource), [`EscalationPolicyGetApiResource`](ilert_builders::EscalationPolicyGetApiResource) |
+//! | [`create()`](ilert::ILert::create) | `POST` | [`EventApiResource`](ilert_builders::EventApiResource), [`IncidentPostApiResource`](ilert_builders::IncidentPostApiResource), [`ServicePostApiResource`](ilert_builders::ServicePostApiResource), [`UserPostApiResource`](ilert_builders::UserPostApiResource) |
+//! | [`update()`](ilert::ILert::update) | `PUT` | [`AlertPutApiResource`](ilert_builders::AlertPutApiResource), [`IncidentPutApiResource`](ilert_builders::IncidentPutApiResource), [`ServicePutApiResource`](ilert_builders::ServicePutApiResource), [`EscalationPolicyPutApiResource`](ilert_builders::EscalationPolicyPutApiResource) |
+//! | [`delete()`](ilert::ILert::delete) | `DELETE` | [`IncidentDeleteApiResource`](ilert_builders::IncidentDeleteApiResource), [`ServiceDeleteApiResource`](ilert_builders::ServiceDeleteApiResource) |
+//! | [`head()`](ilert::ILert::head) | `HEAD` | [`PingApiResource`](ilert_builders::PingApiResource) (heartbeat monitors) |
+//!
+//! [`execute`](ilert_builders::BaseRequestExecutor::execute) returns `Ok` for HTTP responses of
+//! every status, including 4xx and 5xx: check [`status`](ilert_builders::BaseRequestResult::status).
+//! It returns `Err` if the request could not be built or sent, if no response arrived, or if a
+//! JSON response could not be parsed. If the body could not be read completely, `body_raw` and
+//! `body_json` are `None`.
+//!
+//! See the [README](https://github.com/iLert/ilert-rust#readme) for more examples and the
+//! [ilert API reference](https://docs.ilert.com/developer-docs/rest-api/api-reference) for
+//! request and response fields.
+
+#![doc(
+    html_logo_url = "https://raw.githubusercontent.com/iLert/ilert-rust/HEAD/.github/assets/ilert-icon.svg"
+)]
+#![doc(
+    html_favicon_url = "https://raw.githubusercontent.com/iLert/ilert-rust/HEAD/.github/assets/ilert-icon.svg"
+)]
+#![allow(dead_code, unused)]
 
 pub mod ilert;
-pub mod ilert_error;
 pub mod ilert_builders;
+pub mod ilert_error;
 
 #[cfg(test)]
 mod tests {
@@ -10,8 +82,8 @@ mod tests {
     use serde_json::json;
 
     use crate::ilert::ILert;
-    use crate::ilert_error::{ILertError, ILertResult};
     use crate::ilert_builders::*;
+    use crate::ilert_error::{ILertError, ILertResult};
 
     // --- ILert client construction ---
 
@@ -25,7 +97,8 @@ mod tests {
 
     #[test]
     fn new_with_opts_custom_host() {
-        let client = ILert::new_with_opts(Some("http://localhost:9999"), None, Some(5), None).unwrap();
+        let client =
+            ILert::new_with_opts(Some("http://localhost:9999"), None, Some(5), None).unwrap();
         let url = client.build_url("/events");
         assert_eq!(url, "http://localhost:9999/api/events");
     }
@@ -49,14 +122,49 @@ mod tests {
     #[test]
     fn build_url_appends_api_prefix() {
         let client = ILert::new().unwrap();
-        assert_eq!(client.build_url("/users"), "https://api.ilert.com/api/users");
-        assert_eq!(client.build_url("/alerts/42"), "https://api.ilert.com/api/alerts/42");
+        assert_eq!(
+            client.build_url("/users"),
+            "https://api.ilert.com/api/users"
+        );
+        assert_eq!(
+            client.build_url("/alerts/42"),
+            "https://api.ilert.com/api/alerts/42"
+        );
     }
 
     #[test]
     fn build_hbt_url_uses_beat_host() {
         let client = ILert::new().unwrap();
-        assert_eq!(client.build_hbt_url("/pings/key1"), "https://beat.ilert.com/api/pings/key1");
+        assert_eq!(
+            client.build_hbt_url("/pings/key1"),
+            "https://beat.ilert.com/api/pings/key1"
+        );
+    }
+
+    #[test]
+    fn redact_key_replaces_keys_in_paths() {
+        use crate::ilert::redact_key;
+
+        assert_eq!(
+            redact_key("https://beat.ilert.com/api/pings/il1hbt123"),
+            "https://beat.ilert.com/api/pings/<redacted>"
+        );
+        assert_eq!(
+            redact_key("https://api.ilert.com/api/heartbeats/il1hbt123"),
+            "https://api.ilert.com/api/heartbeats/<redacted>"
+        );
+        assert_eq!(
+            redact_key("https://api.ilert.com/api/v1/events/mqtt/il1api123"),
+            "https://api.ilert.com/api/v1/events/<redacted>"
+        );
+        assert_eq!(
+            redact_key("https://api.ilert.com/api/events"),
+            "https://api.ilert.com/api/events"
+        );
+        assert_eq!(
+            redact_key("https://api.ilert.com/api/alerts/42"),
+            "https://api.ilert.com/api/alerts/42"
+        );
     }
 
     // --- Authentication ---
@@ -97,9 +205,18 @@ mod tests {
     #[test]
     fn event_type_from_str_valid() {
         assert_eq!(ILertEventType::from_str("ALERT").unwrap().as_str(), "ALERT");
-        assert_eq!(ILertEventType::from_str("ACCEPT").unwrap().as_str(), "ACCEPT");
-        assert_eq!(ILertEventType::from_str("RESOLVE").unwrap().as_str(), "RESOLVE");
-        assert_eq!(ILertEventType::from_str("COMMENT").unwrap().as_str(), "COMMENT");
+        assert_eq!(
+            ILertEventType::from_str("ACCEPT").unwrap().as_str(),
+            "ACCEPT"
+        );
+        assert_eq!(
+            ILertEventType::from_str("RESOLVE").unwrap().as_str(),
+            "RESOLVE"
+        );
+        assert_eq!(
+            ILertEventType::from_str("COMMENT").unwrap().as_str(),
+            "COMMENT"
+        );
     }
 
     #[test]
@@ -142,7 +259,11 @@ mod tests {
 
     #[test]
     fn event_image_serializes() {
-        let img = EventImage { src: "https://img.png".to_string(), href: Some("https://link.com".to_string()), alt: Some("alt text".to_string()) };
+        let img = EventImage {
+            src: "https://img.png".to_string(),
+            href: Some("https://link.com".to_string()),
+            alt: Some("alt text".to_string()),
+        };
         let json = serde_json::to_value(&img).unwrap();
         assert_eq!(json["src"], "https://img.png");
         assert_eq!(json["href"], "https://link.com");
@@ -168,7 +289,10 @@ mod tests {
 
     #[test]
     fn event_link_serializes() {
-        let link = EventLink { href: "https://example.com".to_string(), text: Some("Dashboard".to_string()) };
+        let link = EventLink {
+            href: "https://example.com".to_string(),
+            text: Some("Dashboard".to_string()),
+        };
         let json = serde_json::to_value(&link).unwrap();
         assert_eq!(json["href"], "https://example.com");
         assert_eq!(json["text"], "Dashboard");
@@ -239,7 +363,8 @@ mod tests {
     #[test]
     fn get_builder_filter_chaining() {
         let client = ILert::new().unwrap();
-        let get = client.get()
+        let get = client
+            .get()
             .filter("states", "ACCEPTED")
             .filter("states", "RESOLVED");
         // filters should be accumulated
@@ -336,7 +461,10 @@ mod tests {
         post.builder.options.path = Some("/v1/events/mqtt/key1".to_string());
         post.event("k1", ILertEventType::ALERT, None, None);
         // should NOT overwrite the custom path
-        assert_eq!(post.builder.options.path.as_ref().unwrap(), "/v1/events/mqtt/key1");
+        assert_eq!(
+            post.builder.options.path.as_ref().unwrap(),
+            "/v1/events/mqtt/key1"
+        );
     }
 
     #[test]
