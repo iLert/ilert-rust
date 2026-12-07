@@ -1,4 +1,4 @@
-name: Release
+name: release
 
 on:
   workflow_dispatch:
@@ -55,13 +55,13 @@ jobs:
             echo "::error::Cargo.toml has version $manifest, not $VERSION."
             exit 1
           fi
-          if output="$(gh api "repos/$REPO/git/ref/tags/v$VERSION" 2>&1)"; then
-            echo "::error::Tag v$VERSION exists already."
+          if output="$(gh api "repos/$REPO/git/ref/tags/$VERSION" 2>&1)"; then
+            echo "::error::Tag $VERSION exists already."
             exit 1
           fi
           if ! grep -q 'HTTP 404' <<< "$output"; then
             echo "$output"
-            echo "::error::Could not check whether tag v$VERSION exists."
+            echo "::error::Could not check whether tag $VERSION exists."
             exit 1
           fi
 
@@ -112,15 +112,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: v${{ inputs.version }}
+          TAG: ${{ inputs.version }}
         run: |
-          if gh release view "$TAG" > /dev/null 2>&1; then
+          # gh release view also finds a draft release by the tag it would get when published.
+          if draft="$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null)"; then
+            if [ "$draft" = true ]; then
+              echo "::error::A draft release for $TAG exists. Delete it, then use Re-run failed jobs: this job creates the tag and the release."
+              exit 1
+            fi
             echo "Release $TAG exists already, leaving it unchanged."
             exit 0
           fi
           # "Latest" stays on the highest version, so a fix for an older line does not take it.
-          newest="$( { gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/v" --jq '.[].ref | ltrimstr("refs/tags/")'; echo "$TAG"; } \
-            | { grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1)"
+          tags="$(gh api --paginate "repos/$GH_REPO/git/matching-refs/tags/" --jq '.[].ref | ltrimstr("refs/tags/")')"
+          newest="$(printf '%s\n' "$tags" "$TAG" | { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | sort -V | tail -n 1)"
           latest=false
           if [ "$newest" = "$TAG" ]; then
             latest=true
