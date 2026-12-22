@@ -1,0 +1,64 @@
+name: Bug report
+description: "Report something in ilert-rust that does not work as documented."
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem.
+
+        Please remove API keys, integration keys, tokens and passwords from everything you paste here. To report a security vulnerability, follow the [security policy](https://github.com/iLert/ilert-rust/security/policy) instead of opening an issue.
+  - type: input
+    id: version
+    attributes:
+      label: "ilert-rust version"
+      description: "The `ilert` crate version, for example `5.2.1` (see `cargo tree -i ilert`)."
+      placeholder: "5.2.1"
+    validations:
+      required: true
+  - type: input
+    id: rustc
+    attributes:
+      label: "Rust version"
+      placeholder: "rustc 1.100.1"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, and what went wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: "Code to reproduce"
+      description: "A minimal snippet that shows the problem, with keys removed."
+      render: rust
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: "Error output"
+      description: "The error message, or the response you received."
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you submit
+      options:
+        - label: I searched the [existing issues](https://github.com/iLert/ilert-rust/issues?q=is%3Aissue) and this is not a duplicate.
+          required: true
+        - label: I removed keys, tokens and other secrets from this report.
+          required: true
