@@ -1,6 +1,6 @@
 # ilert-rust CHANGELOG
 
-## 2026-12-07, Version 5.2.1
+## 2026-12-23, Version 5.2.1
 
 * removed the unused `env_logger` dependency, so it is no longer compiled into your project. ilert now enables the `std` feature of `log` itself, as `env_logger` did before
 * updated `base64` to 0.23 (internal use only)
